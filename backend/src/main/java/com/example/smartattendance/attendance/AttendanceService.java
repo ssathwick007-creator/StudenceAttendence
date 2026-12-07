@@ -14,7 +14,6 @@ import com.lowagie.text.pdf.*;
 import com.opencsv.CSVWriter;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
@@ -62,7 +61,6 @@ public class AttendanceService {
         this.auditService = auditService;
     }
 
-    @Transactional
     public AttendanceSessionDto createSession(CreateAttendanceSessionRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         UUID orgId = principal.getOrganizationId();
@@ -77,6 +75,9 @@ public class AttendanceService {
             facultyId = faculty.getId();
         } else if (facultyId == null) {
             throw new ApiException("Faculty ID is required", HttpStatus.BAD_REQUEST, "FACULTY_REQUIRED");
+        } else {
+            facultyRepository.findByIdAndOrganizationId(facultyId, orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Faculty not found in organization"));
         }
 
         AttendanceSettings settings = settingsRepository.findByOrganizationId(orgId)
@@ -114,22 +115,31 @@ public class AttendanceService {
         return toDto(saved);
     }
 
-    @Transactional
     public AttendanceSessionDto startSession(UUID sessionId, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         AttendanceSession session = sessionRepository.findByIdAndOrganizationId(sessionId, principal.getOrganizationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Attendance session not found"));
 
-        if (session.getStatus() == SessionStatus.COMPLETED) {
-            throw new ApiException("Cannot start an already completed attendance session", HttpStatus.BAD_REQUEST, "SESSION_ALREADY_COMPLETED");
+        verifySessionOwnership(principal, session);
+
+        if (session.getStatus() == SessionStatus.COMPLETED || session.getStatus() == SessionStatus.CANCELLED) {
+            throw new ApiException("Cannot start a " + session.getStatus().name().toLowerCase() + " attendance session",
+                    HttpStatus.BAD_REQUEST, "SESSION_INVALID_STATE");
         }
 
         AttendanceSettings settings = settingsRepository.findByOrganizationId(principal.getOrganizationId())
                 .orElseGet(() -> new AttendanceSettings(principal.getOrganizationId()));
 
+        long configuredThresholdMinutes = (session.getStartTime() != null && session.getThresholdTime() != null)
+                ? ChronoUnit.MINUTES.between(session.getStartTime(), session.getThresholdTime())
+                : 0;
+        long configuredDurationMinutes = (session.getStartTime() != null && session.getEndTime() != null)
+                ? ChronoUnit.MINUTES.between(session.getStartTime(), session.getEndTime())
+                : 0;
+
         Instant now = Instant.now();
-        int thresholdMinutes = settings.getThresholdMinutes();
-        int durationMinutes = settings.getSessionDurationMinutes();
+        long thresholdMinutes = configuredThresholdMinutes > 0 ? configuredThresholdMinutes : settings.getThresholdMinutes();
+        long durationMinutes = configuredDurationMinutes > 0 ? configuredDurationMinutes : settings.getSessionDurationMinutes();
 
         session.setStartTime(now);
         session.setThresholdTime(now.plus(thresholdMinutes, ChronoUnit.MINUTES));
@@ -145,11 +155,17 @@ public class AttendanceService {
         return toDto(saved);
     }
 
-    @Transactional
     public AttendanceSessionDto stopSession(UUID sessionId, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         AttendanceSession session = sessionRepository.findByIdAndOrganizationId(sessionId, principal.getOrganizationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Attendance session not found"));
+
+        verifySessionOwnership(principal, session);
+
+        if (session.getStatus() == SessionStatus.COMPLETED || session.getStatus() == SessionStatus.CANCELLED) {
+            throw new ApiException("Attendance session is already " + session.getStatus().name().toLowerCase(),
+                    HttpStatus.BAD_REQUEST, "SESSION_ALREADY_ENDED");
+        }
 
         Instant now = Instant.now();
         session.setStatus(SessionStatus.COMPLETED);
@@ -385,13 +401,14 @@ public class AttendanceService {
                 table.addCell(cell);
             }
 
+            DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC);
             for (AttendanceRecordDto r : records) {
                 table.addCell(new Phrase(r.getStudentNumber() != null ? r.getStudentNumber() : "", FontFactory.getFont(FontFactory.HELVETICA, 10)));
                 table.addCell(new Phrase(r.getStudentName() != null ? r.getStudentName() : "", FontFactory.getFont(FontFactory.HELVETICA, 10)));
                 table.addCell(new Phrase(r.getFacultyName() != null ? r.getFacultyName() : "", FontFactory.getFont(FontFactory.HELVETICA, 10)));
                 table.addCell(new Phrase(r.getSubjectName() != null ? r.getSubjectName() : "", FontFactory.getFont(FontFactory.HELVETICA, 10)));
                 table.addCell(new Phrase(r.getAttendanceDate().toString(), FontFactory.getFont(FontFactory.HELVETICA, 10)));
-                table.addCell(new Phrase(r.getCheckInTime() != null ? r.getCheckInTime().toString().substring(11, 16) : "-", FontFactory.getFont(FontFactory.HELVETICA, 10)));
+                table.addCell(new Phrase(r.getCheckInTime() != null ? timeFormatter.format(r.getCheckInTime()) : "-", FontFactory.getFont(FontFactory.HELVETICA, 10)));
                 table.addCell(new Phrase(r.getStatus().name(), FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10)));
             }
 
@@ -419,7 +436,6 @@ public class AttendanceService {
         return dto;
     }
 
-    @Transactional
     public AttendanceSettingsDto updateSettings(UpdateAttendanceSettingsRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         AttendanceSettings settings = settingsRepository.findByOrganizationId(principal.getOrganizationId())
@@ -436,6 +452,16 @@ public class AttendanceService {
                 "Updated attendance organization settings", ipAddress);
 
         return getSettings();
+    }
+
+    private void verifySessionOwnership(UserPrincipal principal, AttendanceSession session) {
+        if (principal.getRole() == RoleType.FACULTY) {
+            Faculty faculty = facultyRepository.findByUserIdAndOrganizationId(principal.getId(), principal.getOrganizationId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Faculty profile not found for user"));
+            if (!faculty.getId().equals(session.getFacultyId())) {
+                throw new ForbiddenException("You may only manage your own attendance sessions");
+            }
+        }
     }
 
     public AttendanceSessionDto toDto(AttendanceSession session) {

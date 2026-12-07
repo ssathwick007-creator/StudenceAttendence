@@ -10,58 +10,30 @@ import {
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../src/api/client';
-import { supabase } from '../../src/lib/supabase';
 import { AttendanceRecordDto, AttendanceStatus } from '../../src/types';
 import { Header } from '../../src/components/Header';
 import { Card } from '../../src/components/Card';
 import { Badge } from '../../src/components/Badge';
 import { Button } from '../../src/components/Button';
-import { FileSpreadsheet, FileText, Filter, Calendar, Download } from 'lucide-react-native';
+import { FileSpreadsheet, FileText, Filter } from 'lucide-react-native';
 
 export default function AdminReportsScreen() {
   const [statusFilter, setStatusFilter] = useState<AttendanceStatus | undefined>(undefined);
 
-  const { data: records = [], isLoading, refetch, isRefetching } = useQuery<AttendanceRecordDto[]>({
+  const { data: records = [], refetch, isRefetching } = useQuery<AttendanceRecordDto[]>({
     queryKey: ['attendance_reports', statusFilter],
     queryFn: async () => {
-      try {
-        let query = supabase
-          .from('attendance_records')
-          .select('*, students(student_number, users(first_name, last_name, email))')
-          .order('created_at', { ascending: false });
-        if (statusFilter) {
-          query = query.eq('status', statusFilter);
-        }
-        const { data, error } = await query;
-        if (!error && data) {
-          return data.map((r: any) => ({
-            id: r.id,
-            sessionId: r.attendance_session_id || r.session_id,
-            studentId: r.student_id,
-            studentName: r.students?.users ? `${r.students.users.first_name || ''} ${r.students.users.last_name || ''}`.trim() : 'Student',
-            studentNumber: r.students?.student_number || '',
-            status: r.status,
-            verificationConfidence: r.recognition_confidence ?? r.verification_confidence ?? 0.95,
-            isFlagged: r.is_flagged || false,
-            timestamp: r.check_in_time || r.created_at || new Date().toISOString(),
-          }));
-        }
-      } catch (e) {}
-
-      try {
-        const params: any = {};
-        if (statusFilter) params.status = statusFilter;
-        const res = await apiClient.get('/attendance/reports', { params });
-        return res.data.data || [];
-      } catch {
-        return [];
-      }
+      const params: any = {};
+      if (statusFilter) params.status = statusFilter;
+      const res = await apiClient.get('/attendance/reports', { params });
+      return res.data.data || [];
     },
   });
 
   const handleExportCsv = async () => {
     try {
-      const url = `${apiClient.defaults.baseURL}/attendance/reports/export/csv`;
+      const query = statusFilter ? `?status=${statusFilter}` : '';
+      const url = `${apiClient.defaults.baseURL}/attendance/reports/export/csv${query}`;
       if (Platform.OS === 'web') {
         window.open(url, '_blank');
       } else {
@@ -74,7 +46,8 @@ export default function AdminReportsScreen() {
 
   const handleExportPdf = async () => {
     try {
-      const url = `${apiClient.defaults.baseURL}/attendance/reports/export/pdf`;
+      const query = statusFilter ? `?status=${statusFilter}` : '';
+      const url = `${apiClient.defaults.baseURL}/attendance/reports/export/pdf${query}`;
       if (Platform.OS === 'web') {
         window.open(url, '_blank');
       } else {
@@ -86,7 +59,7 @@ export default function AdminReportsScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#090d16' }}>
+    <View style={{ flex: 1, backgroundColor: '#f0f9ff' }}>
       <Header title="Attendance Reports" subtitle="Historical audit trails and compliance exports" />
 
       <View style={{ padding: 20, flex: 1 }}>
@@ -103,58 +76,66 @@ export default function AdminReportsScreen() {
             title="Export PDF"
             onPress={handleExportPdf}
             variant="secondary"
-            icon={<FileText size={16} color="#f8fafc" />}
+            icon={<FileText size={16} color="#0369a1" />}
             size="sm"
             style={{ flex: 1 }}
           />
         </View>
 
         {/* Filter Chips */}
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16, alignItems: 'center' }}>
-          <Filter size={16} color="#94a3b8" />
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Filter size={16} color="#0284c7" />
           <TouchableOpacity
             onPress={() => setStatusFilter(undefined)}
             style={{
-              backgroundColor: statusFilter === undefined ? '#6366f1' : '#1e293b',
+              backgroundColor: statusFilter === undefined ? '#0284c7' : '#ffffff',
               paddingHorizontal: 12,
               paddingVertical: 6,
               borderRadius: 8,
+              borderWidth: 1,
+              borderColor: statusFilter === undefined ? '#0284c7' : '#bae6fd',
             }}
           >
-            <Text style={{ color: '#f8fafc', fontSize: 12, fontWeight: '700' }}>All</Text>
+            <Text style={{ color: statusFilter === undefined ? '#ffffff' : '#0f172a', fontSize: 12, fontWeight: '700' }}>All</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setStatusFilter('PRESENT')}
             style={{
-              backgroundColor: statusFilter === 'PRESENT' ? '#10b981' : '#1e293b',
+              backgroundColor: statusFilter === 'PRESENT' ? '#059669' : '#ffffff',
               paddingHorizontal: 12,
               paddingVertical: 6,
               borderRadius: 8,
+              borderWidth: 1,
+              borderColor: statusFilter === 'PRESENT' ? '#059669' : '#bae6fd',
             }}
           >
-            <Text style={{ color: '#f8fafc', fontSize: 12, fontWeight: '700' }}>Present</Text>
+            <Text style={{ color: statusFilter === 'PRESENT' ? '#ffffff' : '#059669', fontSize: 12, fontWeight: '700' }}>Present</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setStatusFilter('LATE')}
             style={{
-              backgroundColor: statusFilter === 'LATE' ? '#f59e0b' : '#1e293b',
+              backgroundColor: statusFilter === 'LATE' ? '#d97706' : '#ffffff',
               paddingHorizontal: 12,
               paddingVertical: 6,
               borderRadius: 8,
+              borderWidth: 1,
+              borderColor: statusFilter === 'LATE' ? '#d97706' : '#bae6fd',
             }}
           >
-            <Text style={{ color: '#f8fafc', fontSize: 12, fontWeight: '700' }}>Late</Text>
+            <Text style={{ color: statusFilter === 'LATE' ? '#ffffff' : '#d97706', fontSize: 12, fontWeight: '700' }}>Late</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setStatusFilter('ABSENT')}
             style={{
-              backgroundColor: statusFilter === 'ABSENT' ? '#ef4444' : '#1e293b',
+              backgroundColor: statusFilter === 'ABSENT' ? '#dc2626' : '#ffffff',
               paddingHorizontal: 12,
               paddingVertical: 6,
               borderRadius: 8,
+              borderWidth: 1,
+              borderColor: statusFilter === 'ABSENT' ? '#dc2626' : '#bae6fd',
             }}
           >
-            <Text style={{ color: '#f8fafc', fontSize: 12, fontWeight: '700' }}>Absent</Text>
+            <Text style={{ color: statusFilter === 'ABSENT' ? '#ffffff' : '#dc2626', fontSize: 12, fontWeight: '700' }}>Absent</Text>
           </TouchableOpacity>
         </View>
 
@@ -162,15 +143,15 @@ export default function AdminReportsScreen() {
         <FlatList
           data={records}
           keyExtractor={(item) => item.id}
-          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#6366f1" />}
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#0284c7" />}
           renderItem={({ item }) => (
             <Card style={{ marginBottom: 10, padding: 14 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700' }}>
+                  <Text style={{ color: '#0f172a', fontSize: 15, fontWeight: '700' }}>
                     {item.studentName} ({item.studentNumber})
                   </Text>
-                  <Text style={{ color: '#818cf8', fontSize: 12, marginTop: 2 }}>
+                  <Text style={{ color: '#0284c7', fontSize: 12, fontWeight: '600', marginTop: 2 }}>
                     {item.subjectName} ({item.subjectCode})
                   </Text>
                   <Text style={{ color: '#64748b', fontSize: 11, marginTop: 4 }}>
@@ -182,9 +163,9 @@ export default function AdminReportsScreen() {
             </Card>
           )}
           ListEmptyComponent={
-            <View style={{ alignItems: 'center', marginTop: 40 }}>
-              <Text style={{ color: '#94a3b8' }}>No attendance records match filter</Text>
-            </View>
+            <Card style={{ alignItems: 'center', marginTop: 20, padding: 24 }}>
+              <Text style={{ color: '#64748b', fontWeight: '600' }}>No attendance records match filter</Text>
+            </Card>
           }
         />
       </View>

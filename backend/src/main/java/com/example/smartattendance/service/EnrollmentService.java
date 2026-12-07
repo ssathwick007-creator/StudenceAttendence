@@ -13,7 +13,6 @@ import com.example.smartattendance.exception.ResourceNotFoundException;
 import com.example.smartattendance.repository.*;
 import com.example.smartattendance.security.UserPrincipal;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -69,7 +68,6 @@ public class EnrollmentService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional
     public EnrollmentDto createEnrollment(CreateEnrollmentRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         UUID orgId = principal.getOrganizationId();
@@ -108,7 +106,6 @@ public class EnrollmentService {
         return toDto(saved);
     }
 
-    @Transactional
     public void deleteEnrollment(UUID enrollmentId, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         Enrollment enrollment = enrollmentRepository.findByIdAndOrganizationId(enrollmentId, principal.getOrganizationId())

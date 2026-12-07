@@ -29,6 +29,8 @@ public class StudentService {
     private final DepartmentRepository departmentRepository;
     private final CourseRepository courseRepository;
     private final FaceProfileRepository faceProfileRepository;
+    private final EnrollmentRepository enrollmentRepository;
+    private final AttendanceRecordRepository attendanceRecordRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
     private final AuditService auditService;
@@ -39,6 +41,8 @@ public class StudentService {
                           DepartmentRepository departmentRepository,
                           CourseRepository courseRepository,
                           FaceProfileRepository faceProfileRepository,
+                          EnrollmentRepository enrollmentRepository,
+                          AttendanceRecordRepository attendanceRecordRepository,
                           PasswordEncoder passwordEncoder,
                           AuthService authService,
                           AuditService auditService) {
@@ -48,6 +52,8 @@ public class StudentService {
         this.departmentRepository = departmentRepository;
         this.courseRepository = courseRepository;
         this.faceProfileRepository = faceProfileRepository;
+        this.enrollmentRepository = enrollmentRepository;
+        this.attendanceRecordRepository = attendanceRecordRepository;
         this.passwordEncoder = passwordEncoder;
         this.authService = authService;
         this.auditService = auditService;
@@ -63,10 +69,12 @@ public class StudentService {
         UserPrincipal principal = authService.getCurrentPrincipal();
         Student student = studentRepository.findByIdAndOrganizationId(studentId, principal.getOrganizationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found in organization"));
+        if (principal.getRole() == RoleType.STUDENT && !student.getUserId().equals(principal.getId())) {
+            throw new ForbiddenException("Students may only view their own profile");
+        }
         return toDto(student);
     }
 
-    @Transactional
     public StudentDto createStudent(UUID organizationId, CreateStudentRequest request, String ipAddress) {
         verifyOrgAccess(organizationId);
         UserPrincipal principal = authService.getCurrentPrincipal();
@@ -111,7 +119,6 @@ public class StudentService {
         return toDto(savedStudent);
     }
 
-    @Transactional
     public StudentDto updateStudent(UUID studentId, UpdateStudentRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         Student student = studentRepository.findByIdAndOrganizationId(studentId, principal.getOrganizationId())
@@ -140,16 +147,23 @@ public class StudentService {
     @Transactional
     public void deleteStudent(UUID studentId, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
-        Student student = studentRepository.findByIdAndOrganizationId(studentId, principal.getOrganizationId())
+        UUID orgId = principal.getOrganizationId();
+        Student student = studentRepository.findByIdAndOrganizationId(studentId, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Student not found in organization"));
+
+        faceProfileRepository.deleteByStudentIdAndOrganizationId(student.getId(), orgId);
+        attendanceRecordRepository.deleteAll(attendanceRecordRepository.findByOrganizationIdAndStudentId(orgId, student.getId()));
+        enrollmentRepository.deleteAll(enrollmentRepository.findByStudentId(student.getId()));
 
         User user = userRepository.findById(student.getUserId()).orElse(null);
         studentRepository.delete(student);
         if (user != null) {
+            memberRepository.findByOrganizationIdAndUserId(orgId, user.getId())
+                    .ifPresent(memberRepository::delete);
             userRepository.delete(user);
         }
 
-        auditService.log(principal.getOrganizationId(), principal.getId(), "DELETE", "Student", studentId.toString(), "Deleted student", ipAddress);
+        auditService.log(orgId, principal.getId(), "DELETE", "Student", studentId.toString(), "Deleted student", ipAddress);
     }
 
     private void verifyOrgAccess(UUID targetOrgId) {

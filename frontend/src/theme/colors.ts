@@ -1,36 +1,40 @@
 export const colors = {
   primary: {
-    DEFAULT: '#6366f1',
-    50: '#eef2ff',
-    100: '#e0e7ff',
-    200: '#c7d2fe',
-    300: '#a5b4fc',
-    400: '#818cf8',
-    500: '#6366f1',
-    600: '#4f46e5',
-    700: '#4338ca',
-    800: '#3730a3',
-    900: '#312e81',
+    DEFAULT: '#0284c7',
+    bright: '#0ea5e9',
+    50: '#f0f9ff',
+    100: '#e0f2fe',
+    200: '#bae6fd',
+    300: '#7dd3fc',
+    400: '#38bdf8',
+    500: '#0ea5e9',
+    600: '#0284c7',
+    700: '#0369a1',
+    800: '#075985',
+    900: '#0c4a6e',
   },
-  dark: {
-    bg: '#090d16',
-    surface: '#0f172a',
-    card: '#1e293b',
-    cardHover: '#334155',
-    border: '#334155',
-    text: '#f8fafc',
-    muted: '#94a3b8',
+  light: {
+    bg: '#f0f9ff',
+    surface: '#ffffff',
+    card: '#ffffff',
+    well: '#f8fafc',
+    border: '#bae6fd',
+    borderSubtle: '#e0f2fe',
+    text: '#0f172a',
+    textSecondary: '#475569',
+    muted: '#64748b',
+    placeholder: '#94a3b8',
   },
   status: {
-    present: '#10b981', // Green
-    late: '#f59e0b',    // Orange
-    absent: '#ef4444',  // Red
-    noclass: '#64748b', // Gray
+    present: '#059669',
+    late: '#d97706',
+    absent: '#dc2626',
+    noclass: '#64748b',
   },
   statusBg: {
-    present: 'rgba(16, 185, 129, 0.15)',
-    late: 'rgba(245, 158, 11, 0.15)',
-    absent: 'rgba(239, 68, 68, 0.15)',
-    noclass: 'rgba(100, 116, 139, 0.15)',
-  }
+    present: 'rgba(16, 185, 129, 0.12)',
+    late: 'rgba(245, 158, 11, 0.14)',
+    absent: 'rgba(239, 68, 68, 0.12)',
+    noclass: 'rgba(100, 116, 139, 0.12)',
+  },
 };

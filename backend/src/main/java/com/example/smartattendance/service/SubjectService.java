@@ -10,7 +10,6 @@ import com.example.smartattendance.repository.DepartmentRepository;
 import com.example.smartattendance.repository.SubjectRepository;
 import com.example.smartattendance.security.UserPrincipal;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -43,7 +42,6 @@ public class SubjectService {
                 .stream().map(this::toDto).collect(Collectors.toList());
     }
 
-    @Transactional
     public SubjectDto createSubject(CreateSubjectRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         UUID orgId = principal.getOrganizationId();
@@ -67,7 +65,6 @@ public class SubjectService {
         return toDto(saved);
     }
 
-    @Transactional
     public void deleteSubject(UUID subjectId, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         Subject subject = subjectRepository.findByIdAndOrganizationId(subjectId, principal.getOrganizationId())

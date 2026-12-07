@@ -1,16 +1,22 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "audit_logs")
+@Table(
+        name = "audit_logs",
+        indexes = {
+                @Index(name = "idx_audit_org", columnList = "organization_id"),
+                @Index(name = "idx_audit_user", columnList = "user_id")
+        }
+)
 public class AuditLog {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
     @Column(name = "organization_id")
     private UUID organizationId;
@@ -18,27 +24,24 @@ public class AuditLog {
     @Column(name = "user_id")
     private UUID userId;
 
-    @Column(nullable = false, length = 100)
     private String action;
-
-    @Column(nullable = false, length = 100)
     private String entity;
 
-    @Column(name = "entity_id", length = 100)
+    @Column(name = "entity_id")
     private String entityId;
 
     @Column(columnDefinition = "TEXT")
     private String metadata;
 
-    @Column(name = "ip_address", length = 50)
+    @Column(name = "ip_address")
     private String ipAddress;
 
-    @Column(nullable = false, updatable = false)
     private Instant timestamp = Instant.now();
 
     public AuditLog() {}
 
     public AuditLog(UUID organizationId, UUID userId, String action, String entity, String entityId, String metadata, String ipAddress) {
+        this.id = UUID.randomUUID();
         this.organizationId = organizationId;
         this.userId = userId;
         this.action = action;

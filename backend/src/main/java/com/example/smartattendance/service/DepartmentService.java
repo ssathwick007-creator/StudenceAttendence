@@ -8,7 +8,6 @@ import com.example.smartattendance.exception.ResourceNotFoundException;
 import com.example.smartattendance.repository.DepartmentRepository;
 import com.example.smartattendance.security.UserPrincipal;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -33,7 +32,6 @@ public class DepartmentService {
                 .stream().map(this::toDto).collect(Collectors.toList());
     }
 
-    @Transactional
     public DepartmentDto createDepartment(CreateDepartmentRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         UUID orgId = principal.getOrganizationId();
@@ -50,7 +48,6 @@ public class DepartmentService {
         return toDto(saved);
     }
 
-    @Transactional
     public void deleteDepartment(UUID departmentId, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         Department department = departmentRepository.findByIdAndOrganizationId(departmentId, principal.getOrganizationId())

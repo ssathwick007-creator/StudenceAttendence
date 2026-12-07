@@ -65,7 +65,6 @@ public class FaceService {
         this.auditService = auditService;
     }
 
-    @Transactional
     public void registerFace(FaceRegisterRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         UUID orgId = principal.getOrganizationId();
@@ -140,7 +139,6 @@ public class FaceService {
                 "Deleted face profile for student " + student.getStudentNumber(), ipAddress);
     }
 
-    @Transactional
     public FaceVerificationResultDto verifyFaceAndMarkAttendance(FaceVerifyRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         UUID orgId = principal.getOrganizationId();

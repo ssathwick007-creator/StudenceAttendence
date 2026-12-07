@@ -4,69 +4,69 @@ import { useAuth } from '../../src/store/authContext';
 import { Header } from '../../src/components/Header';
 import { Card } from '../../src/components/Card';
 import { Button } from '../../src/components/Button';
-import { User, Mail, Phone, Building2, ShieldCheck, LogOut } from 'lucide-react-native';
+import { User, Mail, Building2, ShieldCheck, LogOut } from 'lucide-react-native';
 
 export default function FacultyProfileScreen() {
   const { user, logout } = useAuth();
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#090d16' }}>
+    <View style={{ flex: 1, backgroundColor: '#f0f9ff' }}>
       <Header title="Faculty Profile" subtitle="Your academic staff credentials" />
 
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         <Card style={{ alignItems: 'center', padding: 24, marginBottom: 16 }}>
           <View
             style={{
-              width: 72,
-              height: 72,
-              borderRadius: 36,
-              backgroundColor: 'rgba(99, 102, 241, 0.2)',
+              width: 76,
+              height: 76,
+              borderRadius: 38,
+              backgroundColor: '#e0f2fe',
               justifyContent: 'center',
               alignItems: 'center',
               marginBottom: 12,
               borderWidth: 2,
-              borderColor: '#6366f1',
+              borderColor: '#38bdf8',
             }}
           >
-            <User size={36} color="#818cf8" />
+            <User size={36} color="#0284c7" />
           </View>
-          <Text style={{ color: '#f8fafc', fontSize: 20, fontWeight: '800' }}>
+          <Text style={{ color: '#0f172a', fontSize: 20, fontWeight: '800' }}>
             {user?.fullName}
           </Text>
-          <View style={{ backgroundColor: 'rgba(99, 102, 241, 0.2)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, marginTop: 6 }}>
-            <Text style={{ color: '#818cf8', fontSize: 12, fontWeight: '700' }}>
+          <View style={{ backgroundColor: '#e0f2fe', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#bae6fd', marginTop: 6 }}>
+            <Text style={{ color: '#0284c7', fontSize: 12, fontWeight: '700' }}>
               Faculty ID: {user?.identificationNumber || 'FAC001'}
             </Text>
           </View>
         </Card>
 
         <Card>
-          <Text style={{ color: '#f8fafc', fontSize: 16, fontWeight: '800', marginBottom: 16 }}>
+          <Text style={{ color: '#0f172a', fontSize: 16, fontWeight: '800', marginBottom: 16 }}>
             Account & Institution Information
           </Text>
 
           <View style={{ gap: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Mail size={18} color="#64748b" style={{ marginRight: 12 }} />
+              <Mail size={18} color="#0ea5e9" style={{ marginRight: 12 }} />
               <View>
-                <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '600' }}>EMAIL</Text>
-                <Text style={{ color: '#f8fafc', fontSize: 14, fontWeight: '500' }}>{user?.email}</Text>
+                <Text style={{ color: '#64748b', fontSize: 11, fontWeight: '700' }}>EMAIL</Text>
+                <Text style={{ color: '#0f172a', fontSize: 14, fontWeight: '500' }}>{user?.email}</Text>
               </View>
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Building2 size={18} color="#64748b" style={{ marginRight: 12 }} />
+              <Building2 size={18} color="#0ea5e9" style={{ marginRight: 12 }} />
               <View>
-                <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '600' }}>ORGANIZATION</Text>
-                <Text style={{ color: '#f8fafc', fontSize: 14, fontWeight: '500' }}>{user?.organizationName || 'ABC University'}</Text>
+                <Text style={{ color: '#64748b', fontSize: 11, fontWeight: '700' }}>ORGANIZATION</Text>
+                <Text style={{ color: '#0f172a', fontSize: 14, fontWeight: '500' }}>{user?.organizationName || 'ABC University'}</Text>
               </View>
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <ShieldCheck size={18} color="#64748b" style={{ marginRight: 12 }} />
+              <ShieldCheck size={18} color="#059669" style={{ marginRight: 12 }} />
               <View>
-                <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: '600' }}>AUTHORIZATION ROLE</Text>
-                <Text style={{ color: '#10b981', fontSize: 14, fontWeight: '700' }}>{user?.role}</Text>
+                <Text style={{ color: '#64748b', fontSize: 11, fontWeight: '700' }}>AUTHORIZATION ROLE</Text>
+                <Text style={{ color: '#059669', fontSize: 14, fontWeight: '700' }}>{user?.role}</Text>
               </View>
             </View>
           </View>

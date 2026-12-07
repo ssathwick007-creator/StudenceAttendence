@@ -19,11 +19,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: '#090d16' },
+              contentStyle: { backgroundColor: '#f0f9ff' },
             }}
           >
             <Stack.Screen name="index" />

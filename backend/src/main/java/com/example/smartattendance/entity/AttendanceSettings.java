@@ -1,46 +1,45 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "attendance_settings", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"organization_id"})
-})
+@Table(name = "attendance_settings")
 public class AttendanceSettings {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
-    @Column(name = "organization_id", nullable = false, unique = true)
+    @Column(name = "organization_id", unique = true)
     private UUID organizationId;
 
-    @Column(name = "threshold_minutes", nullable = false)
+    @Column(name = "threshold_minutes")
     private Integer thresholdMinutes = 10;
 
-    @Column(name = "late_enabled", nullable = false)
+    @Column(name = "late_enabled")
     private Boolean lateEnabled = true;
 
-    @Column(name = "late_status", nullable = false, length = 20)
+    @Column(name = "late_status")
     private String lateStatus = "LATE";
 
-    @Column(name = "minimum_recognition_confidence", nullable = false)
+    @Column(name = "minimum_recognition_confidence")
     private Double minimumRecognitionConfidence = 0.75;
 
-    @Column(name = "session_duration_minutes", nullable = false)
+    @Column(name = "session_duration_minutes")
     private Integer sessionDurationMinutes = 60;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at")
     private Instant createdAt = Instant.now();
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private Instant updatedAt = Instant.now();
 
     public AttendanceSettings() {}
 
     public AttendanceSettings(UUID organizationId) {
+        this.id = UUID.randomUUID();
         this.organizationId = organizationId;
         this.thresholdMinutes = 10;
         this.lateEnabled = true;

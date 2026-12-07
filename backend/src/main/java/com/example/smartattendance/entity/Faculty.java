@@ -1,43 +1,49 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "faculty", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"organization_id", "faculty_number"})
-})
+@Table(
+        name = "faculty",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "faculty_org_num_idx", columnNames = {"organization_id", "faculty_number"})
+        },
+        indexes = {
+                @Index(name = "idx_faculty_org", columnList = "organization_id")
+        }
+)
 public class Faculty {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
-    @Column(name = "organization_id", nullable = false)
+    @Column(name = "organization_id")
     private UUID organizationId;
 
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private UUID userId;
 
     @Column(name = "department_id")
     private UUID departmentId;
 
-    @Column(name = "faculty_number", nullable = false, length = 50)
+    @Column(name = "faculty_number")
     private String facultyNumber;
 
-    @Column(length = 100)
     private String designation;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at")
     private Instant createdAt = Instant.now();
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private Instant updatedAt = Instant.now();
 
     public Faculty() {}
 
     public Faculty(UUID organizationId, UUID userId, UUID departmentId, String facultyNumber, String designation) {
+        this.id = UUID.randomUUID();
         this.organizationId = organizationId;
         this.userId = userId;
         this.departmentId = departmentId;

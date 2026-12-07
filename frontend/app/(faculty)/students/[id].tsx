@@ -3,60 +3,28 @@ import { View, Text, ScrollView, RefreshControl } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../../src/api/client';
-import { supabase } from '../../../src/lib/supabase';
 import { StudentAttendanceStatsDto } from '../../../src/types';
 import { Header } from '../../../src/components/Header';
 import { Card } from '../../../src/components/Card';
 import { Badge } from '../../../src/components/Badge';
 import { StatCard } from '../../../src/components/StatCard';
-import { GraduationCap, CheckCircle2, Clock, XCircle, TrendingUp } from 'lucide-react-native';
+import { GraduationCap, CheckCircle2, Clock, TrendingUp } from 'lucide-react-native';
 
 export default function FacultyStudentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const { data: stats, isLoading, refetch, isRefetching } = useQuery<StudentAttendanceStatsDto>({
+  const { data: stats, refetch, isRefetching } = useQuery<StudentAttendanceStatsDto | null>({
     queryKey: ['student_attendance_stats', id],
     queryFn: async () => {
-      try {
-        const { data: std } = await supabase
-          .from('students')
-          .select('*, users(first_name, last_name, email)')
-          .eq('id', id)
-          .maybeSingle();
-
-        const { data: recs } = await supabase
-          .from('attendance_records')
-          .select('status')
-          .eq('student_id', id);
-
-        if (std) {
-          const total = recs?.length || 0;
-          const present = recs?.filter((r: any) => r.status === 'PRESENT' || r.status === 'LATE').length || 0;
-          const percentage = total > 0 ? Math.round((present / total) * 100) : 100;
-          return {
-            studentId: std.id,
-            studentName: std.users ? `${std.users.first_name || ''} ${std.users.last_name || ''}`.trim() : 'Student',
-            studentNumber: std.student_number || '',
-            totalClasses: total,
-            attendedClasses: present,
-            attendancePercentage: percentage,
-            subjectBreakdown: [],
-          };
-        }
-      } catch (e) {}
-
-      try {
-        const res = await apiClient.get(`/attendance/student/${id}`);
-        return res.data.data;
-      } catch {
-        return null;
-      }
+      if (!id) return null;
+      const res = await apiClient.get(`/attendance/student/${id}`);
+      return res.data.data;
     },
     enabled: !!id,
   });
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#090d16' }}>
+    <View style={{ flex: 1, backgroundColor: '#f0f9ff' }}>
       <Header
         title={stats?.studentName || 'Student Profile'}
         subtitle={`ID: ${stats?.studentNumber || 'Student'}`}
@@ -65,20 +33,20 @@ export default function FacultyStudentDetailScreen() {
 
       <ScrollView
         contentContainerStyle={{ padding: 20 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#6366f1" />}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#0284c7" />}
       >
         <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
           <StatCard
             title="Attendance Rate"
             value={`${stats?.attendancePercentage ?? 0}%`}
-            icon={<TrendingUp size={20} color="#10b981" />}
-            accentColor="#10b981"
+            icon={<TrendingUp size={18} color="#059669" />}
+            accentColor="#059669"
           />
           <StatCard
             title="Total Classes"
             value={stats?.totalClasses ?? 0}
-            icon={<GraduationCap size={20} color="#38bdf8" />}
-            accentColor="#38bdf8"
+            icon={<GraduationCap size={18} color="#0284c7" />}
+            accentColor="#0284c7"
           />
         </View>
 
@@ -86,18 +54,18 @@ export default function FacultyStudentDetailScreen() {
           <StatCard
             title="Classes Attended"
             value={stats?.attendedClasses ?? 0}
-            icon={<CheckCircle2 size={20} color="#6366f1" />}
-            accentColor="#6366f1"
+            icon={<CheckCircle2 size={18} color="#0ea5e9" />}
+            accentColor="#0ea5e9"
           />
           <StatCard
             title="Hours Logged"
             value={`${stats?.attendedHours ?? 0} hrs`}
-            icon={<Clock size={20} color="#f59e0b" />}
-            accentColor="#f59e0b"
+            icon={<Clock size={18} color="#d97706" />}
+            accentColor="#d97706"
           />
         </View>
 
-        <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '800', textTransform: 'uppercase', marginBottom: 10 }}>
+        <Text style={{ color: '#475569', fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 10 }}>
           Recent Class Check-ins
         </Text>
 
@@ -106,7 +74,7 @@ export default function FacultyStudentDetailScreen() {
             <Card key={r.id} style={{ marginBottom: 10, padding: 14 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#f8fafc', fontSize: 15, fontWeight: '700' }}>
+                  <Text style={{ color: '#0f172a', fontSize: 15, fontWeight: '700' }}>
                     {r.subjectName}
                   </Text>
                   <Text style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>
@@ -119,7 +87,7 @@ export default function FacultyStudentDetailScreen() {
           ))
         ) : (
           <Card>
-            <Text style={{ color: '#94a3b8', textAlign: 'center' }}>No attendance records recorded yet</Text>
+            <Text style={{ color: '#64748b', textAlign: 'center' }}>No attendance records recorded yet</Text>
           </Card>
         )}
       </ScrollView>

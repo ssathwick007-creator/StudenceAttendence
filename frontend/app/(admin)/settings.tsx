@@ -1,51 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TextInput, Switch, Alert } from 'react-native';
+import { View, Text, ScrollView, TextInput, Switch, Alert, TouchableOpacity } from 'react-native';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../src/api/client';
-import { supabase } from '../../src/lib/supabase';
-import { useAuth } from '../../src/store/authContext';
 import { AttendanceSettingsDto, UpdateAttendanceSettingsRequest } from '../../src/types';
 import { Header } from '../../src/components/Header';
 import { Card } from '../../src/components/Card';
 import { Button } from '../../src/components/Button';
-import { Sliders, Shield, Clock, Save } from 'lucide-react-native';
+import { Shield, Clock, Save, Sparkles } from 'lucide-react-native';
+
+const POLICY_PRESETS = [
+  { label: 'Standard (10m • 0.75)', threshold: '10', confidence: '0.75', duration: '60' },
+  { label: 'Strict (5m • 0.85)', threshold: '5', confidence: '0.85', duration: '50' },
+  { label: 'Flexible (15m • 0.65)', threshold: '15', confidence: '0.65', duration: '90' },
+];
 
 export default function AdminSettingsScreen() {
   const queryClient = useQueryClient();
-  const { user } = useAuth();
 
   const [thresholdMinutes, setThresholdMinutes] = useState<string>('10');
   const [lateEnabled, setLateEnabled] = useState<boolean>(true);
   const [minConfidence, setMinConfidence] = useState<string>('0.75');
   const [sessionDuration, setSessionDuration] = useState<string>('60');
 
-  const { data: settings, isLoading } = useQuery<AttendanceSettingsDto>({
+  const { data: settings } = useQuery<AttendanceSettingsDto>({
     queryKey: ['attendance_settings'],
     queryFn: async () => {
-      try {
-        const { data, error } = await supabase.from('attendance_settings').select('*').limit(1).maybeSingle();
-        if (!error && data) {
-          return {
-            id: data.id,
-            organizationId: data.organization_id,
-            thresholdMinutes: data.threshold_minutes ?? 10,
-            lateEnabled: data.late_enabled ?? true,
-            lateStatus: data.late_status || 'LATE',
-            minimumRecognitionConfidence: data.minimum_recognition_confidence ?? 0.75,
-            sessionDurationMinutes: data.session_duration_minutes ?? 60,
-          };
-        }
-      } catch (e) {}
-
-      return {
-        id: 'default',
-        organizationId: user?.organizationId || '',
-        thresholdMinutes: 10,
-        lateEnabled: true,
-        lateStatus: 'LATE',
-        minimumRecognitionConfidence: 0.75,
-        sessionDurationMinutes: 60,
-      };
+      const res = await apiClient.get('/attendance/settings');
+      return res.data.data;
     },
   });
 
@@ -60,30 +41,6 @@ export default function AdminSettingsScreen() {
 
   const updateMutation = useMutation({
     mutationFn: async (payload: UpdateAttendanceSettingsRequest) => {
-      try {
-        const { data: orgs } = await supabase.from('organizations').select('id').limit(1);
-        const orgId = orgs && orgs.length > 0 ? orgs[0].id : user?.organizationId;
-
-        const updateData: any = {
-          threshold_minutes: payload.thresholdMinutes,
-          late_enabled: payload.lateEnabled,
-          late_status: payload.lateStatus || 'LATE',
-          minimum_recognition_confidence: payload.minimumRecognitionConfidence,
-          session_duration_minutes: payload.sessionDurationMinutes,
-          updated_at: new Date().toISOString(),
-        };
-
-        const { data: existing } = await supabase.from('attendance_settings').select('id').limit(1).maybeSingle();
-        if (existing) {
-          const { data, error } = await supabase.from('attendance_settings').update(updateData).eq('id', existing.id).select().single();
-          if (!error && data) return data;
-        } else if (orgId) {
-          updateData.organization_id = orgId;
-          const { data, error } = await supabase.from('attendance_settings').insert([updateData]).select().single();
-          if (!error && data) return data;
-        }
-      } catch (e) {}
-
       const res = await apiClient.put('/attendance/settings', payload);
       return res.data.data;
     },
@@ -98,29 +55,61 @@ export default function AdminSettingsScreen() {
 
   const handleSave = () => {
     updateMutation.mutate({
-      thresholdMinutes: parseInt(thresholdMinutes) || 10,
+      thresholdMinutes: parseInt(thresholdMinutes, 10) || 10,
       lateEnabled,
       lateStatus: 'LATE',
       minimumRecognitionConfidence: parseFloat(minConfidence) || 0.75,
-      sessionDurationMinutes: parseInt(sessionDuration) || 60,
+      sessionDurationMinutes: parseInt(sessionDuration, 10) || 60,
     });
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#090d16' }}>
+    <View style={{ flex: 1, backgroundColor: '#f0f9ff' }}>
       <Header title="Attendance Policies" subtitle="Configure organization biometric rules and thresholds" />
 
       <ScrollView contentContainerStyle={{ padding: 20 }}>
+        {/* Quick Policy Presets */}
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+            <Sparkles size={16} color="#0284c7" style={{ marginRight: 6 }} />
+            <Text style={{ color: '#0f172a', fontSize: 14, fontWeight: '800' }}>
+              Sample Policy Presets
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {POLICY_PRESETS.map((preset) => (
+              <TouchableOpacity
+                key={preset.label}
+                onPress={() => {
+                  setThresholdMinutes(preset.threshold);
+                  setMinConfidence(preset.confidence);
+                  setSessionDuration(preset.duration);
+                }}
+                style={{
+                  backgroundColor: '#e0f2fe',
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: '#bae6fd',
+                }}
+              >
+                <Text style={{ color: '#0284c7', fontSize: 11, fontWeight: '700' }}>{preset.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </Card>
+
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-            <Clock size={20} color="#818cf8" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#f8fafc', fontSize: 16, fontWeight: '800' }}>
+            <Clock size={20} color="#0284c7" style={{ marginRight: 8 }} />
+            <Text style={{ color: '#0f172a', fontSize: 16, fontWeight: '800' }}>
               Timing & Grace Periods
             </Text>
           </View>
 
           <View style={{ marginBottom: 16 }}>
-            <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '700', marginBottom: 6 }}>
+            <Text style={{ color: '#475569', fontSize: 12, fontWeight: '700', marginBottom: 6 }}>
               LATE THRESHOLD (MINUTES)
             </Text>
             <TextInput
@@ -128,12 +117,12 @@ export default function AdminSettingsScreen() {
               onChangeText={setThresholdMinutes}
               keyboardType="numeric"
               style={{
-                backgroundColor: '#0f172a',
-                color: '#f8fafc',
+                backgroundColor: '#f8fafc',
+                color: '#0f172a',
                 padding: 12,
                 borderRadius: 10,
                 borderWidth: 1,
-                borderColor: '#334155',
+                borderColor: '#bae6fd',
               }}
             />
             <Text style={{ color: '#64748b', fontSize: 11, marginTop: 4 }}>
@@ -142,7 +131,7 @@ export default function AdminSettingsScreen() {
           </View>
 
           <View style={{ marginBottom: 16 }}>
-            <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '700', marginBottom: 6 }}>
+            <Text style={{ color: '#475569', fontSize: 12, fontWeight: '700', marginBottom: 6 }}>
               DEFAULT SESSION DURATION (MINUTES)
             </Text>
             <TextInput
@@ -150,19 +139,19 @@ export default function AdminSettingsScreen() {
               onChangeText={setSessionDuration}
               keyboardType="numeric"
               style={{
-                backgroundColor: '#0f172a',
-                color: '#f8fafc',
+                backgroundColor: '#f8fafc',
+                color: '#0f172a',
                 padding: 12,
                 borderRadius: 10,
                 borderWidth: 1,
-                borderColor: '#334155',
+                borderColor: '#bae6fd',
               }}
             />
           </View>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 }}>
             <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={{ color: '#f8fafc', fontSize: 14, fontWeight: '700' }}>Enable Late Status</Text>
+              <Text style={{ color: '#0f172a', fontSize: 14, fontWeight: '700' }}>Enable Late Status</Text>
               <Text style={{ color: '#64748b', fontSize: 11, marginTop: 2 }}>
                 When disabled, all check-ins before session end are marked PRESENT.
               </Text>
@@ -170,22 +159,22 @@ export default function AdminSettingsScreen() {
             <Switch
               value={lateEnabled}
               onValueChange={setLateEnabled}
-              trackColor={{ false: '#334155', true: '#6366f1' }}
-              thumbColor="#ffffff"
+              trackColor={{ false: '#cbd5e1', true: '#38bdf8' }}
+              thumbColor={lateEnabled ? '#0284c7' : '#f8fafc'}
             />
           </View>
         </Card>
 
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-            <Shield size={20} color="#10b981" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#f8fafc', fontSize: 16, fontWeight: '800' }}>
+            <Shield size={20} color="#059669" style={{ marginRight: 8 }} />
+            <Text style={{ color: '#0f172a', fontSize: 16, fontWeight: '800' }}>
               Biometric Accuracy & Security
             </Text>
           </View>
 
           <View style={{ marginBottom: 16 }}>
-            <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: '700', marginBottom: 6 }}>
+            <Text style={{ color: '#475569', fontSize: 12, fontWeight: '700', marginBottom: 6 }}>
               MINIMUM FACE MATCH CONFIDENCE THRESHOLD (0.50 - 0.95)
             </Text>
             <TextInput
@@ -193,12 +182,12 @@ export default function AdminSettingsScreen() {
               onChangeText={setMinConfidence}
               keyboardType="numeric"
               style={{
-                backgroundColor: '#0f172a',
-                color: '#f8fafc',
+                backgroundColor: '#f8fafc',
+                color: '#0f172a',
                 padding: 12,
                 borderRadius: 10,
                 borderWidth: 1,
-                borderColor: '#334155',
+                borderColor: '#bae6fd',
               }}
             />
             <Text style={{ color: '#64748b', fontSize: 11, marginTop: 4 }}>

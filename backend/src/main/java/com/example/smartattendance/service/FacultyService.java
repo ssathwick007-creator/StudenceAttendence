@@ -31,6 +31,8 @@ public class FacultyService {
     private final DepartmentRepository departmentRepository;
     private final SubjectRepository subjectRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final AttendanceRecordRepository attendanceRecordRepository;
+    private final AttendanceSessionRepository attendanceSessionRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
     private final AuditService auditService;
@@ -42,6 +44,8 @@ public class FacultyService {
                           DepartmentRepository departmentRepository,
                           SubjectRepository subjectRepository,
                           EnrollmentRepository enrollmentRepository,
+                          AttendanceRecordRepository attendanceRecordRepository,
+                          AttendanceSessionRepository attendanceSessionRepository,
                           PasswordEncoder passwordEncoder,
                           AuthService authService,
                           AuditService auditService,
@@ -52,6 +56,8 @@ public class FacultyService {
         this.departmentRepository = departmentRepository;
         this.subjectRepository = subjectRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.attendanceRecordRepository = attendanceRecordRepository;
+        this.attendanceSessionRepository = attendanceSessionRepository;
         this.passwordEncoder = passwordEncoder;
         this.authService = authService;
         this.auditService = auditService;
@@ -114,7 +120,6 @@ public class FacultyService {
         return toDto(savedFaculty);
     }
 
-    @Transactional
     public FacultyDto updateFaculty(UUID facultyId, UpdateFacultyRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         Faculty faculty = facultyRepository.findByIdAndOrganizationId(facultyId, principal.getOrganizationId())
@@ -140,16 +145,23 @@ public class FacultyService {
     @Transactional
     public void deleteFaculty(UUID facultyId, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
-        Faculty faculty = facultyRepository.findByIdAndOrganizationId(facultyId, principal.getOrganizationId())
+        UUID orgId = principal.getOrganizationId();
+        Faculty faculty = facultyRepository.findByIdAndOrganizationId(facultyId, orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Faculty not found in organization"));
+
+        attendanceRecordRepository.deleteAll(attendanceRecordRepository.findByOrganizationIdAndFacultyId(orgId, faculty.getId()));
+        attendanceSessionRepository.deleteAll(attendanceSessionRepository.findByOrganizationIdAndFacultyId(orgId, faculty.getId()));
+        enrollmentRepository.deleteAll(enrollmentRepository.findByOrganizationIdAndFacultyId(orgId, faculty.getId()));
 
         User user = userRepository.findById(faculty.getUserId()).orElse(null);
         facultyRepository.delete(faculty);
         if (user != null) {
+            memberRepository.findByOrganizationIdAndUserId(orgId, user.getId())
+                    .ifPresent(memberRepository::delete);
             userRepository.delete(user);
         }
 
-        auditService.log(principal.getOrganizationId(), principal.getId(), "DELETE", "Faculty", facultyId.toString(), "Deleted faculty", ipAddress);
+        auditService.log(orgId, principal.getId(), "DELETE", "Faculty", facultyId.toString(), "Deleted faculty", ipAddress);
     }
 
     private void verifyOrgAccess(UUID targetOrgId) {

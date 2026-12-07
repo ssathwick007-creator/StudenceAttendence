@@ -12,16 +12,16 @@ export const Card: React.FC<CardProps> = ({ children, style }) => {
     <View
       style={[
         {
-          backgroundColor: '#1e293b',
+          backgroundColor: '#ffffff',
           borderRadius: 16,
           padding: 16,
           borderWidth: 1,
-          borderColor: '#334155',
-          shadowColor: '#000',
+          borderColor: '#bae6fd',
+          shadowColor: '#0284c7',
           shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.25,
-          shadowRadius: 8,
-          elevation: 4,
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
+          elevation: 3,
           marginBottom: 16,
         },
         style,

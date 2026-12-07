@@ -3,17 +3,13 @@ package com.example.smartattendance.service;
 import com.example.smartattendance.dto.AuthResponse;
 import com.example.smartattendance.dto.LoginRequest;
 import com.example.smartattendance.dto.RefreshTokenRequest;
+import com.example.smartattendance.dto.RegisterRequest;
 import com.example.smartattendance.dto.UserDto;
-import com.example.smartattendance.entity.Faculty;
-import com.example.smartattendance.entity.Organization;
-import com.example.smartattendance.entity.Student;
-import com.example.smartattendance.entity.User;
+import com.example.smartattendance.entity.*;
 import com.example.smartattendance.exception.ApiException;
+import com.example.smartattendance.exception.ConflictException;
 import com.example.smartattendance.exception.UnauthorizedException;
-import com.example.smartattendance.repository.FacultyRepository;
-import com.example.smartattendance.repository.OrganizationRepository;
-import com.example.smartattendance.repository.StudentRepository;
-import com.example.smartattendance.repository.UserRepository;
+import com.example.smartattendance.repository.*;
 import com.example.smartattendance.security.JwtUtils;
 import com.example.smartattendance.security.UserPrincipal;
 import org.springframework.http.HttpStatus;
@@ -21,7 +17,9 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -32,23 +30,32 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
     private final OrganizationRepository organizationRepository;
+    private final OrganizationMemberRepository memberRepository;
+    private final AttendanceSettingsRepository settingsRepository;
     private final FacultyRepository facultyRepository;
     private final StudentRepository studentRepository;
+    private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
     private final AuditService auditService;
 
     public AuthService(AuthenticationManager authenticationManager,
                        UserRepository userRepository,
                        OrganizationRepository organizationRepository,
+                       OrganizationMemberRepository memberRepository,
+                       AttendanceSettingsRepository settingsRepository,
                        FacultyRepository facultyRepository,
                        StudentRepository studentRepository,
+                       PasswordEncoder passwordEncoder,
                        JwtUtils jwtUtils,
                        AuditService auditService) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
+        this.memberRepository = memberRepository;
+        this.settingsRepository = settingsRepository;
         this.facultyRepository = facultyRepository;
         this.studentRepository = studentRepository;
+        this.passwordEncoder = passwordEncoder;
         this.jwtUtils = jwtUtils;
         this.auditService = auditService;
     }
@@ -81,9 +88,52 @@ public class AuthService {
         return new AuthResponse(accessToken, refreshToken, userDto);
     }
 
+    @Transactional
+    public AuthResponse register(RegisterRequest request, String ipAddress) {
+        String cleanEmail = request.getEmail().trim().toLowerCase();
+        if (userRepository.existsByEmail(cleanEmail)) {
+            throw new ConflictException("An account with this email already exists");
+        }
+
+        String orgName = (request.getOrganizationName() != null && !request.getOrganizationName().isBlank())
+                ? request.getOrganizationName().trim()
+                : "Default Institution";
+        String baseCode = orgName.toUpperCase().replaceAll("[^A-Z0-9]", "_");
+        if (baseCode.length() > 15) baseCode = baseCode.substring(0, 15);
+        String orgCode = baseCode + "_" + (System.currentTimeMillis() % 10000);
+
+        Organization org = organizationRepository.save(new Organization(orgName, orgCode, cleanEmail, null, null));
+        settingsRepository.save(new AttendanceSettings(org.getId()));
+
+        User user = userRepository.save(new User(
+                org.getId(),
+                cleanEmail,
+                passwordEncoder.encode(request.getPassword()),
+                request.getFirstName().trim(),
+                request.getLastName().trim(),
+                null,
+                RoleType.ORGANIZATION_ADMIN
+        ));
+        memberRepository.save(new OrganizationMember(org.getId(), user.getId(), RoleType.ORGANIZATION_ADMIN));
+
+        String accessToken = jwtUtils.generateAccessToken(
+                user.getId(),
+                user.getOrganizationId(),
+                user.getEmail(),
+                user.getRole().name()
+        );
+        String refreshToken = jwtUtils.generateRefreshToken(user.getId());
+
+        auditService.log(org.getId(), user.getId(), "REGISTER", "User", user.getId().toString(), "Registered institution admin", ipAddress);
+        return new AuthResponse(accessToken, refreshToken, buildUserDto(user));
+    }
+
     public AuthResponse refreshToken(RefreshTokenRequest request) {
         if (!jwtUtils.validateToken(request.getRefreshToken())) {
             throw new UnauthorizedException("Invalid or expired refresh token");
+        }
+        if ("access".equals(jwtUtils.getTokenType(request.getRefreshToken()))) {
+            throw new UnauthorizedException("Access token cannot be used as refresh token");
         }
 
         UUID userId = jwtUtils.getUserIdFromToken(request.getRefreshToken());

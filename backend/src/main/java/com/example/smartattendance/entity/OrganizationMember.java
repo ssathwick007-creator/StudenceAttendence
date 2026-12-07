@@ -1,35 +1,38 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "organization_members", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"organization_id", "user_id"})
-})
+@Table(
+        name = "organization_members",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "org_user_idx", columnNames = {"organization_id", "user_id"})
+        }
+)
 public class OrganizationMember {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
-    @Column(name = "organization_id", nullable = false)
+    @Column(name = "organization_id")
     private UUID organizationId;
 
-    @Column(name = "user_id", nullable = false)
+    @Column(name = "user_id")
     private UUID userId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 50)
     private RoleType role;
 
-    @Column(name = "joined_at", nullable = false)
+    @Column(name = "joined_at")
     private Instant joinedAt = Instant.now();
 
     public OrganizationMember() {}
 
     public OrganizationMember(UUID organizationId, UUID userId, RoleType role) {
+        this.id = UUID.randomUUID();
         this.organizationId = organizationId;
         this.userId = userId;
         this.role = role;

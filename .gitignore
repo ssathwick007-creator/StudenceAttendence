@@ -65,3 +65,9 @@ Thumbs.db
 .env.development.local
 .env.test.local
 .env.production.local
+
+# SQLite local database files
+*.db
+*.db-wal
+*.db-shm
+backend/data/

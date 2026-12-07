@@ -16,28 +16,6 @@ export default function Index() {
     return () => clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    if (isLoading) return;
-
-    if (!token || !user) {
-      router.replace('/(auth)/login');
-    } else {
-      switch (user.role) {
-        case 'ORGANIZATION_ADMIN':
-          router.replace('/(admin)/dashboard');
-          break;
-        case 'FACULTY':
-          router.replace('/(faculty)/dashboard');
-          break;
-        case 'STUDENT':
-          router.replace('/(student)/dashboard');
-          break;
-        default:
-          router.replace('/(auth)/login');
-      }
-    }
-  }, [isLoading, token, user]);
-
   if (!isLoading) {
     if (token && user) {
       switch (user.role) {
@@ -58,7 +36,7 @@ export default function Index() {
     <View
       style={{
         flex: 1,
-        backgroundColor: '#090d16',
+        backgroundColor: '#f0f9ff',
         justifyContent: 'center',
         alignItems: 'center',
         padding: 24,
@@ -66,26 +44,31 @@ export default function Index() {
     >
       <View
         style={{
-          width: 84,
-          height: 84,
-          borderRadius: 24,
-          backgroundColor: 'rgba(99, 102, 241, 0.15)',
+          width: 88,
+          height: 88,
+          borderRadius: 26,
+          backgroundColor: '#ffffff',
           justifyContent: 'center',
           alignItems: 'center',
-          borderWidth: 1.5,
-          borderColor: '#6366f1',
+          borderWidth: 2,
+          borderColor: '#38bdf8',
+          shadowColor: '#0284c7',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.15,
+          shadowRadius: 14,
+          elevation: 4,
           marginBottom: 20,
         }}
       >
-        <ShieldCheck size={48} color="#818cf8" />
+        <ShieldCheck size={48} color="#0284c7" />
       </View>
-      <Text style={{ color: '#f8fafc', fontSize: 24, fontWeight: '900', letterSpacing: 0.5 }}>
+      <Text style={{ color: '#0f172a', fontSize: 25, fontWeight: '900', letterSpacing: 0.4 }}>
         Smart Attendance
       </Text>
-      <Text style={{ color: '#94a3b8', fontSize: 13, marginTop: 6, marginBottom: 24 }}>
+      <Text style={{ color: '#475569', fontSize: 13, marginTop: 6, marginBottom: 24 }}>
         AI Face Biometric Verification Platform
       </Text>
-      <ActivityIndicator size="large" color="#6366f1" />
+      <ActivityIndicator size="large" color="#0284c7" />
 
       {showFallback && (
         <TouchableOpacity
@@ -94,7 +77,7 @@ export default function Index() {
             marginTop: 28,
             flexDirection: 'row',
             alignItems: 'center',
-            backgroundColor: '#6366f1',
+            backgroundColor: '#0284c7',
             paddingVertical: 12,
             paddingHorizontal: 20,
             borderRadius: 12,

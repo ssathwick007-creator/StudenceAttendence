@@ -94,10 +94,10 @@ public class FaceEngine {
         }
         double avgLuminance = totalLuminance / sampleCount;
 
-        if (avgLuminance < 20.0) {
+        if (avgLuminance < 15.0) {
             throw new FaceRecognitionException("Image is too dark. Please use sufficient lighting.", "POOR_LIGHTING_DARK");
         }
-        if (avgLuminance > 245.0) {
+        if (avgLuminance > 248.0) {
             throw new FaceRecognitionException("Image is overexposed. Please adjust lighting.", "POOR_LIGHTING_BRIGHT");
         }
 
@@ -119,8 +119,8 @@ public class FaceEngine {
                 double cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
                 double cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
 
-                // Human skin color range in YCbCr
-                if (cb >= 75 && cb <= 130 && cr >= 130 && cr <= 175 && yVal > 40) {
+                // Human skin color range in YCbCr (tolerant of varied webcam color balance & lighting)
+                if (cb >= 70 && cb <= 135 && cr >= 126 && cr <= 180 && yVal > 30) {
                     skinMap[y][x] = 1;
                     skinPixels++;
                     if (x < minX) minX = x;
@@ -131,10 +131,8 @@ public class FaceEngine {
             }
         }
 
-        double skinRatio = (double) skinPixels / (width * height);
-
         // If skin coverage is too negligible or candidate box is non-existent
-        if (skinPixels < (width * height * 0.03) || minX >= maxX || minY >= maxY) {
+        if (skinPixels < (width * height * 0.012) || minX >= maxX || minY >= maxY) {
             throw new FaceRecognitionException("No face detected in the image. Please look directly at the camera.", "NO_FACE_DETECTED");
         }
 
@@ -150,21 +148,86 @@ public class FaceEngine {
                 }
             }
         }
-        // If two distant peaks exist simultaneously with high density
-        if (leftSkin > (width * height * 0.06) && rightSkin > (width * height * 0.06) && midSkin < (leftSkin * 0.35)) {
+        // Reject only when two distinct dense horizontal clusters exist with a clear empty gap
+        if (leftSkin > (width * height * 0.08) && rightSkin > (width * height * 0.08)
+                && midSkin < (Math.min(leftSkin, rightSkin) * 0.25)) {
             throw new FaceRecognitionException("Multiple faces detected. Please ensure only one person is visible.", "MULTIPLE_FACES_DETECTED");
         }
 
+        // 4. Focus bounding box around the contiguous dense skin cluster via BFS from the peak cell
+        int gridSize = 16;
+        int[][] cellCounts = new int[gridSize][gridSize];
+        int maxCell = 0;
+        int peakGy = 0, peakGx = 0;
+        for (int y = 0; y < height; y++) {
+            int gy = Math.min(gridSize - 1, (y * gridSize) / height);
+            for (int x = 0; x < width; x++) {
+                if (skinMap[y][x] == 1) {
+                    int gx = Math.min(gridSize - 1, (x * gridSize) / width);
+                    cellCounts[gy][gx]++;
+                    if (cellCounts[gy][gx] > maxCell) {
+                        maxCell = cellCounts[gy][gx];
+                        peakGy = gy;
+                        peakGx = gx;
+                    }
+                }
+            }
+        }
+
+        boolean[][] inCoreCluster = new boolean[gridSize][gridSize];
+        int denseThreshold = Math.max(1, (int) (maxCell * 0.25));
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        inCoreCluster[peakGy][peakGx] = true;
+        queue.add(new int[]{peakGy, peakGx});
+        while (!queue.isEmpty()) {
+            int[] cur = queue.poll();
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    int ny = cur[0] + dy;
+                    int nx = cur[1] + dx;
+                    if (ny >= 0 && ny < gridSize && nx >= 0 && nx < gridSize
+                            && !inCoreCluster[ny][nx]
+                            && cellCounts[ny][nx] >= denseThreshold) {
+                        inCoreCluster[ny][nx] = true;
+                        queue.add(new int[]{ny, nx});
+                    }
+                }
+            }
+        }
+
+        int coreMinX = width, coreMaxX = 0, coreMinY = height, coreMaxY = 0;
+        for (int y = 0; y < height; y++) {
+            int gy = Math.min(gridSize - 1, (y * gridSize) / height);
+            for (int x = 0; x < width; x++) {
+                if (skinMap[y][x] == 1) {
+                    int gx = Math.min(gridSize - 1, (x * gridSize) / width);
+                    if (inCoreCluster[gy][gx]) {
+                        if (x < coreMinX) coreMinX = x;
+                        if (x > coreMaxX) coreMaxX = x;
+                        if (y < coreMinY) coreMinY = y;
+                        if (y > coreMaxY) coreMaxY = y;
+                    }
+                }
+            }
+        }
+
+        if (coreMinX < coreMaxX && coreMinY < coreMaxY) {
+            minX = coreMinX;
+            maxX = coreMaxX;
+            minY = coreMinY;
+            maxY = coreMaxY;
+        }
+
         // Calculate bounding box with padding
-        int boxW = maxX - minX;
-        int boxH = maxY - minY;
+        int boxW = Math.max(20, maxX - minX);
+        int boxH = Math.max(20, maxY - minY);
         int padX = (int) (boxW * 0.10);
         int padY = (int) (boxH * 0.10);
 
         int cropX = Math.max(0, minX - padX);
         int cropY = Math.max(0, minY - padY);
-        int cropW = Math.min(width - cropX, boxW + (2 * padX));
-        int cropH = Math.min(height - cropY, boxH + (2 * padY));
+        int cropW = Math.max(20, Math.min(width - cropX, boxW + (2 * padX)));
+        int cropH = Math.max(20, Math.min(height - cropY, boxH + (2 * padY)));
 
         BufferedImage faceCrop = image.getSubimage(cropX, cropY, cropW, cropH);
 
@@ -177,7 +240,7 @@ public class FaceEngine {
 
         // Calculate blur / sharpness score via high-frequency gradient
         double sharpness = calculateSharpness(canonicalFace);
-        if (sharpness < 5.0) {
+        if (sharpness < 2.5) {
             throw new FaceRecognitionException("Image is blurry. Please hold steady and capture again.", "IMAGE_BLURRY");
         }
 
@@ -270,21 +333,29 @@ public class FaceEngine {
     }
 
     /**
-     * Computes real Cosine Similarity between two 128-d biometric vectors.
+     * Computes real Cosine Similarity between two biometric vectors.
      * Return value range is [0.0, 1.0].
      */
     public double calculateCosineSimilarity(float[] vec1, float[] vec2) {
-        if (vec1 == null || vec2 == null || vec1.length != vec2.length) {
+        if (vec1 == null || vec2 == null || vec1.length == 0 || vec1.length != vec2.length) {
             return 0.0;
         }
 
         double dotProduct = 0.0;
+        double norm1 = 0.0;
+        double norm2 = 0.0;
         for (int i = 0; i < vec1.length; i++) {
             dotProduct += (vec1[i] * vec2[i]);
+            norm1 += (vec1[i] * vec1[i]);
+            norm2 += (vec2[i] * vec2[i]);
         }
 
-        // Clamp between 0.0 and 1.0 for confidence presentation
-        return Math.max(0.0, Math.min(1.0, (dotProduct + 1.0) / 2.0));
+        if (norm1 <= 0.0 || norm2 <= 0.0) {
+            return 0.0;
+        }
+
+        double cosine = dotProduct / (Math.sqrt(norm1) * Math.sqrt(norm2));
+        return Math.max(0.0, Math.min(1.0, cosine));
     }
 
     /**

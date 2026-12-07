@@ -55,6 +55,7 @@ public class JwtUtils {
                 .claim("email", email)
                 .claim("organizationId", organizationId != null ? organizationId.toString() : null)
                 .claim("role", role)
+                .claim("tokenType", "access")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
                 .signWith(getSigningKey())
@@ -64,6 +65,7 @@ public class JwtUtils {
     public String generateRefreshToken(UUID userId) {
         return Jwts.builder()
                 .subject(userId.toString())
+                .claim("tokenType", "refresh")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtRefreshExpirationMs))
                 .signWith(getSigningKey())
@@ -99,5 +101,9 @@ public class JwtUtils {
 
     public String getRoleFromToken(String token) {
         return parseClaims(token).get("role", String.class);
+    }
+
+    public String getTokenType(String token) {
+        return parseClaims(token).get("tokenType", String.class);
     }
 }

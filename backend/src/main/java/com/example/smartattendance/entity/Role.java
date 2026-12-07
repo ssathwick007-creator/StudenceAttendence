@@ -1,6 +1,7 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.util.UUID;
 
 @Entity
@@ -8,18 +9,17 @@ import java.util.UUID;
 public class Role {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(unique = true)
     private String name;
 
-    @Column
     private String description;
 
     public Role() {}
 
     public Role(String name, String description) {
+        this.id = UUID.randomUUID();
         this.name = name;
         this.description = description;
     }

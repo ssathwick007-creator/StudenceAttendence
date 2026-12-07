@@ -14,20 +14,25 @@ export const StatCard: React.FC<StatCardProps> = ({
   value,
   subtitle,
   icon,
-  accentColor = '#6366f1',
+  accentColor = '#0284c7',
 }) => {
   return (
     <View
       style={{
-        backgroundColor: '#1e293b',
+        backgroundColor: '#ffffff',
         borderRadius: 16,
         padding: 16,
         borderWidth: 1,
-        borderColor: '#334155',
+        borderColor: '#bae6fd',
         flex: 1,
         minWidth: 140,
         position: 'relative',
         overflow: 'hidden',
+        shadowColor: '#0284c7',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.07,
+        shadowRadius: 8,
+        elevation: 2,
       }}
     >
       <View
@@ -36,15 +41,30 @@ export const StatCard: React.FC<StatCardProps> = ({
           top: 0,
           left: 0,
           right: 0,
-          height: 3,
+          height: 3.5,
           backgroundColor: accentColor,
         }}
       />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '600' }}>{title}</Text>
-        {icon && <View style={{ opacity: 0.9 }}>{icon}</View>}
+        <Text style={{ color: '#64748b', fontSize: 13, fontWeight: '600', flex: 1 }}>{title}</Text>
+        {icon && (
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 10,
+              backgroundColor: '#f0f9ff',
+              borderWidth: 1,
+              borderColor: '#e0f2fe',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {icon}
+          </View>
+        )}
       </View>
-      <Text style={{ color: '#f8fafc', fontSize: 24, fontWeight: '800', marginTop: 8 }}>
+      <Text style={{ color: '#0f172a', fontSize: 24, fontWeight: '800', marginTop: 8 }}>
         {value}
       </Text>
       {subtitle && (

@@ -1,6 +1,7 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -9,33 +10,27 @@ import java.util.UUID;
 public class Organization {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
-    @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(unique = true)
     private String code;
 
-    @Column
     private String email;
-
-    @Column(length = 50)
     private String phone;
-
-    @Column(columnDefinition = "TEXT")
     private String address;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at")
     private Instant createdAt = Instant.now();
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private Instant updatedAt = Instant.now();
 
     public Organization() {}
 
     public Organization(String name, String code, String email, String phone, String address) {
+        this.id = UUID.randomUUID();
         this.name = name;
         this.code = code;
         this.email = email;

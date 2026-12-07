@@ -1,6 +1,6 @@
 # Smart Face Attendance - React Native & Expo Frontend
 
-Frontend application built with React Native, Expo, TypeScript, Expo Router, NativeWind (Tailwind CSS), TanStack Query, Expo Camera, Expo SecureStore, and Supabase client.
+Frontend application built with React Native, Expo, TypeScript, Expo Router, NativeWind (Tailwind CSS), TanStack Query, Expo Camera, and Expo SecureStore.
 
 ## Quick Start
 
@@ -12,8 +12,6 @@ npm run android  # Run on Android device
 
 ## Environment Variables (.env)
 ```env
-EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 EXPO_PUBLIC_API_URL=http://localhost:8080/api
 ```
 

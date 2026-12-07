@@ -8,7 +8,6 @@ import com.example.smartattendance.exception.ResourceNotFoundException;
 import com.example.smartattendance.repository.OrganizationRepository;
 import com.example.smartattendance.security.UserPrincipal;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -33,7 +32,6 @@ public class OrganizationService {
         return toDto(org);
     }
 
-    @Transactional
     public OrganizationDto updateOrganization(UUID organizationId, UpdateOrganizationRequest request, String ipAddress) {
         verifyOrgAccess(organizationId);
         Organization org = organizationRepository.findById(organizationId)

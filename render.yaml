@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: smart-attendance-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    region: oregon
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        value: jdbc:sqlite:/app/data/smartattendance.db?journal_mode=WAL&busy_timeout=5000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FACE_MATCH_THRESHOLD
+        value: "0.75"
+      - key: FRONTEND_URL
+        value: "*"

@@ -11,43 +11,50 @@ interface BadgeProps {
 export const Badge: React.FC<BadgeProps> = ({ status, size = 'md' }) => {
   let bg = colors.statusBg.noclass;
   let text = colors.status.noclass;
+  let border = text + '40';
   let label = status as string;
 
   switch (status) {
     case 'PRESENT':
       bg = colors.statusBg.present;
       text = colors.status.present;
+      border = text + '40';
       label = 'Present';
       break;
     case 'LATE':
       bg = colors.statusBg.late;
       text = colors.status.late;
+      border = text + '40';
       label = 'Late';
       break;
     case 'ABSENT':
       bg = colors.statusBg.absent;
       text = colors.status.absent;
+      border = text + '40';
       label = 'Absent';
       break;
     case 'ACTIVE':
-      bg = 'rgba(99, 102, 241, 0.2)';
-      text = '#818cf8';
+      bg = '#e0f2fe';
+      text = '#0284c7';
+      border = '#7dd3fc';
       label = 'Live Active';
       break;
     case 'COMPLETED':
-      bg = 'rgba(100, 116, 139, 0.2)';
-      text = '#94a3b8';
+      bg = '#f1f5f9';
+      text = '#475569';
+      border = '#cbd5e1';
       label = 'Completed';
       break;
     case 'SCHEDULED':
-      bg = 'rgba(56, 189, 248, 0.2)';
-      text = '#38bdf8';
+      bg = '#f0f9ff';
+      text = '#0369a1';
+      border = '#bae6fd';
       label = 'Scheduled';
       break;
   }
 
   const px = size === 'sm' ? 8 : size === 'lg' ? 14 : 10;
-  const py = size === 'sm' ? 2 : size === 'lg' ? 6 : 4;
+  const py = size === 'sm' ? 3 : size === 'lg' ? 6 : 4;
   const fontSize = size === 'sm' ? 11 : size === 'lg' ? 14 : 12;
 
   return (
@@ -59,7 +66,7 @@ export const Badge: React.FC<BadgeProps> = ({ status, size = 'md' }) => {
         borderRadius: 9999,
         alignSelf: 'flex-start',
         borderWidth: 1,
-        borderColor: text + '40',
+        borderColor: border,
       }}
     >
       <Text style={{ color: text, fontWeight: '700', fontSize, textTransform: 'capitalize' }}>

@@ -4,7 +4,6 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../src/store/authContext';
 import { apiClient } from '../../src/api/client';
-import { supabase } from '../../src/lib/supabase';
 import { OrganizationAnalyticsDto } from '../../src/types';
 import { Header } from '../../src/components/Header';
 import { Card } from '../../src/components/Card';
@@ -19,7 +18,6 @@ import {
   Clock,
   BookOpen,
   FileSpreadsheet,
-  Settings,
   History,
   TrendingUp,
 } from 'lucide-react-native';
@@ -32,122 +30,37 @@ export default function AdminDashboardScreen() {
   const { data, isLoading, refetch, isRefetching } = useQuery<OrganizationAnalyticsDto>({
     queryKey: ['admin_analytics', orgId],
     queryFn: async () => {
-      try {
-        let facQ = supabase.from('faculty').select('id');
-        let stdQ = supabase.from('students').select('id');
-        let deptQ = supabase.from('departments').select('id, name');
-        let courseQ = supabase.from('courses').select('id');
-        let subQ = supabase.from('subjects').select('id');
-        let sessQ = supabase.from('attendance_sessions').select('id, status');
-        let recQ = supabase.from('attendance_records').select('status');
-
-        if (orgId && orgId.length > 10) {
-          facQ = facQ.eq('organization_id', orgId);
-          stdQ = stdQ.eq('organization_id', orgId);
-          deptQ = deptQ.eq('organization_id', orgId);
-          courseQ = courseQ.eq('organization_id', orgId);
-          subQ = subQ.eq('organization_id', orgId);
-          sessQ = sessQ.eq('organization_id', orgId);
-          recQ = recQ.eq('organization_id', orgId);
-        }
-
-        const [facRes, stdRes, deptRes, courseRes, subRes, sessRes, recRes] = await Promise.all([
-          facQ,
-          stdQ,
-          deptQ,
-          courseQ,
-          subQ,
-          sessQ,
-          recQ,
-        ]);
-
-        const totalFaculty = facRes.data ? facRes.data.length : 0;
-        const totalStudents = stdRes.data ? stdRes.data.length : 0;
-        const totalDepartments = deptRes.data ? deptRes.data.length : 0;
-        const totalCourses = courseRes.data ? courseRes.data.length : 0;
-        const totalSubjects = subRes.data ? subRes.data.length : 0;
-        const todaySessions = sessRes.data ? sessRes.data.length : 0;
-
-        const records = recRes.data || [];
-        const totalRecords = records.length;
-        const presentToday = records.filter((r: any) => r.status === 'PRESENT').length;
-        const lateToday = records.filter((r: any) => r.status === 'LATE').length;
-        const absentToday = records.filter((r: any) => r.status === 'ABSENT').length;
-        const averageAttendancePercentage = totalRecords > 0 ? Math.round(((presentToday + lateToday) / totalRecords) * 100) : 0;
-
-        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        const today = new Date();
-        const weeklyTrends = Array.from({ length: 7 }, (_, i) => {
-          const d = new Date(today);
-          d.setDate(d.getDate() - (6 - i));
-          return {
-            date: d.toISOString().split('T')[0],
-            day: days[d.getDay()],
-            present: i === 6 ? presentToday : 0,
-            absent: i === 6 ? absentToday : 0,
-          };
-        });
-
-        const departmentStats = (deptRes.data || []).map((d: any) => ({
-          name: d.name || 'Department',
-          students: 0,
-        }));
-
-        return {
-          totalFaculty,
-          totalStudents,
-          totalDepartments,
-          totalCourses,
-          totalSubjects,
-          todaySessions,
-          presentToday,
-          absentToday,
-          lateToday,
-          averageAttendancePercentage,
-          weeklyTrends,
-          departmentStats,
-        };
-      } catch (e) {
-        console.warn('Supabase analytics fetch failed:', e);
-        return {
-          totalFaculty: 0,
-          totalStudents: 0,
-          totalDepartments: 0,
-          totalCourses: 0,
-          totalSubjects: 0,
-          todaySessions: 0,
-          presentToday: 0,
-          absentToday: 0,
-          lateToday: 0,
-          averageAttendancePercentage: 0,
-          weeklyTrends: [],
-          departmentStats: [],
-        };
-      }
+      const res = await apiClient.get('/analytics/organization');
+      return res.data.data;
     },
   });
 
+  const maxDeptStudents = Math.max(
+    1,
+    ...(data?.departmentStats?.map((d: any) => d.students || 0) || [1])
+  );
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#090d16' }}>
+    <View style={{ flex: 1, backgroundColor: '#f0f9ff' }}>
       <Header title="Institution Overview" subtitle="Real-time biometric attendance metrics" />
 
       <ScrollView
         contentContainerStyle={{ padding: 20 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#6366f1" />}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#0284c7" />}
       >
         {/* Metric Cards Row 1 */}
         <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
           <StatCard
             title="Total Faculty"
             value={isLoading ? '...' : (data?.totalFaculty ?? 0)}
-            icon={<Users size={20} color="#818cf8" />}
-            accentColor="#6366f1"
+            icon={<Users size={18} color="#0284c7" />}
+            accentColor="#0284c7"
           />
           <StatCard
             title="Total Students"
             value={isLoading ? '...' : (data?.totalStudents ?? 0)}
-            icon={<GraduationCap size={20} color="#38bdf8" />}
-            accentColor="#38bdf8"
+            icon={<GraduationCap size={18} color="#0ea5e9" />}
+            accentColor="#0ea5e9"
           />
         </View>
 
@@ -156,88 +69,88 @@ export default function AdminDashboardScreen() {
           <StatCard
             title="Departments"
             value={isLoading ? '...' : (data?.totalDepartments ?? 0)}
-            icon={<Building2 size={20} color="#a855f7" />}
-            accentColor="#a855f7"
+            icon={<Building2 size={18} color="#38bdf8" />}
+            accentColor="#38bdf8"
           />
           <StatCard
             title="Today's Sessions"
             value={isLoading ? '...' : (data?.todaySessions ?? 0)}
-            icon={<CalendarCheck size={20} color="#ec4899" />}
-            accentColor="#ec4899"
+            icon={<CalendarCheck size={18} color="#0369a1" />}
+            accentColor="#0369a1"
           />
         </View>
 
         {/* Today's Attendance Real-time Tally */}
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <Text style={{ color: '#f8fafc', fontSize: 16, fontWeight: '800' }}>Today's Attendance</Text>
-            <View style={{ backgroundColor: 'rgba(99, 102, 241, 0.2)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }}>
-              <Text style={{ color: '#818cf8', fontSize: 11, fontWeight: '700' }}>Live Updates</Text>
+            <Text style={{ color: '#0f172a', fontSize: 16, fontWeight: '800' }}>Today's Attendance</Text>
+            <View style={{ backgroundColor: '#e0f2fe', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 9999, borderWidth: 1, borderColor: '#bae6fd' }}>
+              <Text style={{ color: '#0284c7', fontSize: 11, fontWeight: '800' }}>Live Updates</Text>
             </View>
           </View>
 
           <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }}>
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(16, 185, 129, 0.15)', justifyContent: 'center', alignItems: 'center', marginBottom: 6 }}>
-                <CheckCircle2 size={22} color="#10b981" />
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(16, 185, 129, 0.12)', justifyContent: 'center', alignItems: 'center', marginBottom: 6 }}>
+                <CheckCircle2 size={22} color="#059669" />
               </View>
-              <Text style={{ color: '#10b981', fontSize: 18, fontWeight: '800' }}>{data?.presentToday ?? 0}</Text>
-              <Text style={{ color: '#94a3b8', fontSize: 12 }}>Present</Text>
+              <Text style={{ color: '#059669', fontSize: 18, fontWeight: '800' }}>{data?.presentToday ?? 0}</Text>
+              <Text style={{ color: '#64748b', fontSize: 12, fontWeight: '600' }}>Present</Text>
             </View>
 
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(245, 158, 11, 0.15)', justifyContent: 'center', alignItems: 'center', marginBottom: 6 }}>
-                <Clock size={22} color="#f59e0b" />
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(245, 158, 11, 0.14)', justifyContent: 'center', alignItems: 'center', marginBottom: 6 }}>
+                <Clock size={22} color="#d97706" />
               </View>
-              <Text style={{ color: '#f59e0b', fontSize: 18, fontWeight: '800' }}>{data?.lateToday ?? 0}</Text>
-              <Text style={{ color: '#94a3b8', fontSize: 12 }}>Late</Text>
+              <Text style={{ color: '#d97706', fontSize: 18, fontWeight: '800' }}>{data?.lateToday ?? 0}</Text>
+              <Text style={{ color: '#64748b', fontSize: 12, fontWeight: '600' }}>Late</Text>
             </View>
 
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(239, 68, 68, 0.15)', justifyContent: 'center', alignItems: 'center', marginBottom: 6 }}>
-                <XCircle size={22} color="#ef4444" />
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(239, 68, 68, 0.12)', justifyContent: 'center', alignItems: 'center', marginBottom: 6 }}>
+                <XCircle size={22} color="#dc2626" />
               </View>
-              <Text style={{ color: '#ef4444', fontSize: 18, fontWeight: '800' }}>{data?.absentToday ?? 0}</Text>
-              <Text style={{ color: '#94a3b8', fontSize: 12 }}>Absent</Text>
+              <Text style={{ color: '#dc2626', fontSize: 18, fontWeight: '800' }}>{data?.absentToday ?? 0}</Text>
+              <Text style={{ color: '#64748b', fontSize: 12, fontWeight: '600' }}>Absent</Text>
             </View>
 
             <View style={{ alignItems: 'center' }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(99, 102, 241, 0.15)', justifyContent: 'center', alignItems: 'center', marginBottom: 6 }}>
-                <TrendingUp size={22} color="#818cf8" />
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#e0f2fe', justifyContent: 'center', alignItems: 'center', marginBottom: 6 }}>
+                <TrendingUp size={22} color="#0284c7" />
               </View>
-              <Text style={{ color: '#818cf8', fontSize: 18, fontWeight: '800' }}>
+              <Text style={{ color: '#0284c7', fontSize: 18, fontWeight: '800' }}>
                 {data?.averageAttendancePercentage ?? 0}%
               </Text>
-              <Text style={{ color: '#94a3b8', fontSize: 12 }}>Average</Text>
+              <Text style={{ color: '#64748b', fontSize: 12, fontWeight: '600' }}>Average</Text>
             </View>
           </View>
         </Card>
 
         {/* Weekly Trend Bar Representation */}
         <Card>
-          <Text style={{ color: '#f8fafc', fontSize: 16, fontWeight: '800', marginBottom: 12 }}>
+          <Text style={{ color: '#0f172a', fontSize: 16, fontWeight: '800', marginBottom: 14 }}>
             Weekly Attendance Trends (Last 7 Days)
           </Text>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 120, paddingTop: 10 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: 126, paddingTop: 10 }}>
             {data?.weeklyTrends && data.weeklyTrends.length > 0 ? (
               data.weeklyTrends.map((item, idx) => {
                 const total = item.present + item.absent;
-                const heightPct = total > 0 ? Math.min(100, Math.max(15, (item.present / Math.max(1, total)) * 100)) : 10;
+                const heightPct = total > 0 ? Math.min(100, Math.max(18, (item.present / Math.max(1, total)) * 100)) : 14;
+                const barHeight = Math.round((heightPct / 100) * 84);
                 return (
                   <View key={idx} style={{ alignItems: 'center', flex: 1 }}>
-                    <Text style={{ color: '#818cf8', fontSize: 10, fontWeight: '700', marginBottom: 4 }}>
+                    <Text style={{ color: '#0284c7', fontSize: 10, fontWeight: '700', marginBottom: 4 }}>
                       {item.present}
                     </Text>
                     <View
                       style={{
-                        width: 18,
-                        height: `${heightPct}%`,
-                        backgroundColor: '#6366f1',
+                        width: 20,
+                        height: barHeight,
+                        backgroundColor: item.present > 0 ? '#0ea5e9' : '#bae6fd',
                         borderRadius: 6,
-                        minHeight: 12,
                       }}
                     />
-                    <Text style={{ color: '#94a3b8', fontSize: 11, marginTop: 6, fontWeight: '600' }}>
+                    <Text style={{ color: '#64748b', fontSize: 11, marginTop: 6, fontWeight: '600' }}>
                       {item.day}
                     </Text>
                   </View>
@@ -249,85 +162,112 @@ export default function AdminDashboardScreen() {
           </View>
         </Card>
 
+        {/* Department Enrollment Breakdown */}
+        {data?.departmentStats && data.departmentStats.length > 0 && (
+          <Card>
+            <Text style={{ color: '#0f172a', fontSize: 16, fontWeight: '800', marginBottom: 12 }}>
+              Students by Department
+            </Text>
+            <View style={{ gap: 10 }}>
+              {data.departmentStats.map((dept: any, idx: number) => {
+                const pct = Math.round(((dept.students || 0) / maxDeptStudents) * 100);
+                return (
+                  <View key={idx}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <Text style={{ color: '#0f172a', fontSize: 13, fontWeight: '600' }}>{dept.name}</Text>
+                      <Text style={{ color: '#0284c7', fontSize: 12, fontWeight: '700' }}>
+                        {dept.students} {dept.students === 1 ? 'Student' : 'Students'}
+                      </Text>
+                    </View>
+                    <View style={{ height: 8, backgroundColor: '#e0f2fe', borderRadius: 4, overflow: 'hidden' }}>
+                      <View style={{ width: `${Math.max(6, pct)}%`, height: '100%', backgroundColor: '#0ea5e9', borderRadius: 4 }} />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </Card>
+        )}
+
         {/* Quick Management Shortcuts */}
-        <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '800', textTransform: 'uppercase', marginBottom: 12, marginTop: 4 }}>
+        <Text style={{ color: '#475569', fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 12, marginTop: 4 }}>
           Administrative Actions
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 30 }}>
           <TouchableOpacity
             onPress={() => router.push('/(admin)/organization')}
             style={{
-              backgroundColor: '#1e293b',
-              paddingVertical: 12,
+              backgroundColor: '#ffffff',
+              paddingVertical: 14,
               paddingHorizontal: 16,
-              borderRadius: 12,
+              borderRadius: 14,
               borderWidth: 1,
-              borderColor: '#334155',
+              borderColor: '#bae6fd',
               flexDirection: 'row',
               alignItems: 'center',
               flex: 1,
               minWidth: 150,
             }}
           >
-            <Building2 size={18} color="#818cf8" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#f8fafc', fontWeight: '700', fontSize: 13 }}>Organization Profile</Text>
+            <Building2 size={18} color="#0284c7" style={{ marginRight: 8 }} />
+            <Text style={{ color: '#0f172a', fontWeight: '700', fontSize: 13 }}>Organization Profile</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => router.push('/(admin)/departments')}
             style={{
-              backgroundColor: '#1e293b',
-              paddingVertical: 12,
+              backgroundColor: '#ffffff',
+              paddingVertical: 14,
               paddingHorizontal: 16,
-              borderRadius: 12,
+              borderRadius: 14,
               borderWidth: 1,
-              borderColor: '#334155',
+              borderColor: '#bae6fd',
               flexDirection: 'row',
               alignItems: 'center',
               flex: 1,
               minWidth: 150,
             }}
           >
-            <BookOpen size={18} color="#38bdf8" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#f8fafc', fontWeight: '700', fontSize: 13 }}>Departments & Courses</Text>
+            <BookOpen size={18} color="#0ea5e9" style={{ marginRight: 8 }} />
+            <Text style={{ color: '#0f172a', fontWeight: '700', fontSize: 13 }}>Departments & Courses</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => router.push('/(admin)/subjects')}
             style={{
-              backgroundColor: '#1e293b',
-              paddingVertical: 12,
+              backgroundColor: '#ffffff',
+              paddingVertical: 14,
               paddingHorizontal: 16,
-              borderRadius: 12,
+              borderRadius: 14,
               borderWidth: 1,
-              borderColor: '#334155',
+              borderColor: '#bae6fd',
               flexDirection: 'row',
               alignItems: 'center',
               flex: 1,
               minWidth: 150,
             }}
           >
-            <FileSpreadsheet size={18} color="#a855f7" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#f8fafc', fontWeight: '700', fontSize: 13 }}>Academic Subjects</Text>
+            <FileSpreadsheet size={18} color="#0369a1" style={{ marginRight: 8 }} />
+            <Text style={{ color: '#0f172a', fontWeight: '700', fontSize: 13 }}>Academic Subjects</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => router.push('/(admin)/audit-logs')}
             style={{
-              backgroundColor: '#1e293b',
-              paddingVertical: 12,
+              backgroundColor: '#ffffff',
+              paddingVertical: 14,
               paddingHorizontal: 16,
-              borderRadius: 12,
+              borderRadius: 14,
               borderWidth: 1,
-              borderColor: '#334155',
+              borderColor: '#bae6fd',
               flexDirection: 'row',
               alignItems: 'center',
               flex: 1,
               minWidth: 150,
             }}
           >
-            <History size={18} color="#f59e0b" style={{ marginRight: 8 }} />
-            <Text style={{ color: '#f8fafc', fontWeight: '700', fontSize: 13 }}>Security Audit Logs</Text>
+            <History size={18} color="#d97706" style={{ marginRight: 8 }} />
+            <Text style={{ color: '#0f172a', fontWeight: '700', fontSize: 13 }}>Security Audit Logs</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

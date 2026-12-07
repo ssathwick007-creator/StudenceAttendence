@@ -1,51 +1,55 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "users")
+@Table(
+        name = "users",
+        indexes = {
+                @Index(name = "idx_user_org", columnList = "organization_id")
+        }
+)
 public class User {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
     @Column(name = "organization_id")
     private UUID organizationId;
 
-    @Column(nullable = false, unique = true)
+    @Column(unique = true)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
+    @Column(name = "password_hash")
     private String passwordHash;
 
-    @Column(name = "first_name", nullable = false, length = 100)
+    @Column(name = "first_name")
     private String firstName;
 
-    @Column(name = "last_name", nullable = false, length = 100)
+    @Column(name = "last_name")
     private String lastName;
 
-    @Column(length = 50)
     private String phone;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 50)
     private RoleType role;
 
-    @Column(name = "is_active", nullable = false)
+    @Column(name = "is_active")
     private boolean active = true;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at")
     private Instant createdAt = Instant.now();
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private Instant updatedAt = Instant.now();
 
     public User() {}
 
     public User(UUID organizationId, String email, String passwordHash, String firstName, String lastName, String phone, RoleType role) {
+        this.id = UUID.randomUUID();
         this.organizationId = organizationId;
         this.email = email;
         this.passwordHash = passwordHash;

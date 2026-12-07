@@ -1,33 +1,34 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "face_profiles", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"student_id"})
-})
+@Table(
+        name = "face_profiles",
+        indexes = {
+                @Index(name = "idx_face_org", columnList = "organization_id")
+        }
+)
 public class FaceProfile {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
-    @Column(name = "organization_id", nullable = false)
+    @Column(name = "organization_id")
     private UUID organizationId;
 
-    @Column(name = "student_id", nullable = false, unique = true)
+    @Column(name = "student_id", unique = true)
     private UUID studentId;
 
-    @Lob
-    @Column(name = "embedding_data", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "embedding_data", columnDefinition = "TEXT")
     private String embeddingData;
 
-    @Column(name = "embedding_dimension", nullable = false)
+    @Column(name = "embedding_dimension")
     private Integer embeddingDimension = 128;
 
-    @Column(name = "algorithm", length = 50)
     private String algorithm = "DLIB_HOG_LBP_V2";
 
     @Column(name = "quality_score")
@@ -36,15 +37,16 @@ public class FaceProfile {
     @Column(name = "registered_by")
     private UUID registeredBy;
 
-    @Column(name = "registered_at", nullable = false, updatable = false)
+    @Column(name = "registered_at")
     private Instant registeredAt = Instant.now();
 
-    @Column(name = "updated_at", nullable = false)
+    @Column(name = "updated_at")
     private Instant updatedAt = Instant.now();
 
     public FaceProfile() {}
 
     public FaceProfile(UUID organizationId, UUID studentId, String embeddingData, Integer embeddingDimension, String algorithm, Double qualityScore, UUID registeredBy) {
+        this.id = UUID.randomUUID();
         this.organizationId = organizationId;
         this.studentId = studentId;
         this.embeddingData = embeddingData;

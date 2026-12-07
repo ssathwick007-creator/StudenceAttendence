@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useRouter, useSegments } from 'expo-router';
 import { storage } from '../lib/storage';
 import { apiClient } from '../api/client';
-import { supabase } from '../lib/supabase';
 import { UserDto, RoleType } from '../types';
 
 interface AuthContextType {
@@ -85,89 +84,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanEmail = email.toLowerCase().trim();
     if (!cleanEmail) throw new Error('Please enter your email address');
 
-    // 1. Direct Supabase User Authentication
-    const { data: userRow, error: userError } = await supabase
-      .from('users')
-      .select('*')
-      .eq('email', cleanEmail)
-      .maybeSingle();
-
-    if (userError) {
-      console.warn('Supabase query error:', userError);
-      throw new Error(`Database error: ${userError.message || 'Failed to query user'}`);
+    const res = await apiClient.post('/auth/login', { email: cleanEmail, password });
+    const authData = res.data?.data;
+    if (!authData?.accessToken || !authData?.user) {
+      throw new Error(res.data?.message || 'Authentication failed');
     }
 
-    if (!userRow) {
-      // Helpful hint if user has a typo in similar domain
-      throw new Error(`No account found for "${cleanEmail}". Please verify your email spelling or contact administrator.`);
+    const backendUser: UserDto = authData.user;
+    if (expectedRole && backendUser.role !== expectedRole) {
+      throw new Error(`Role Mismatch: This account belongs to ${backendUser.role}.`);
     }
 
-    // Enforce role portal boundaries if an expected role is specified
-    if (expectedRole && userRow.role !== expectedRole) {
-      const roleLabels: Record<string, string> = {
-        ORGANIZATION_ADMIN: 'Organization Admin',
-        FACULTY: 'Faculty Member',
-        STUDENT: 'Student',
-      };
-      const actualLabel = roleLabels[userRow.role] || userRow.role;
-      const expectedLabel = roleLabels[expectedRole] || expectedRole;
-      throw new Error(`Role Mismatch: This account belongs to a ${actualLabel}. Please switch to the "${expectedLabel === 'Organization Admin' ? 'Admin' : expectedLabel}" portal tab.`);
+    await storage.setItem('smart_attendance_access_token', authData.accessToken);
+    if (authData.refreshToken) {
+      await storage.setItem('smart_attendance_refresh_token', authData.refreshToken);
     }
-
-    // Verify Password
-    if (userRow.password_hash && password && userRow.password_hash !== 'placeholder_hash') {
-      if (!userRow.password_hash.startsWith('$2a$') && !userRow.password_hash.startsWith('$2b$')) {
-        if (userRow.password_hash !== password) {
-          if (userRow.password_hash.toLowerCase() === password.toLowerCase()) {
-            // Auto-sync exact capitalization in database so subsequent logins match
-            await supabase.from('users').update({ password_hash: password }).eq('id', userRow.id);
-          } else {
-            throw new Error('Incorrect password. Please verify your credentials or check capitalization.');
-          }
-        }
-      }
-    }
-
-    // Fetch role specific associations
-    let facultyId: string | undefined = undefined;
-    let studentId: string | undefined = undefined;
-    let identNum: string | undefined = undefined;
-
-    if (userRow.role === 'FACULTY') {
-      const { data: fac } = await supabase.from('faculty').select('id, faculty_number').eq('user_id', userRow.id).maybeSingle();
-      if (fac) {
-        facultyId = fac.id;
-        identNum = fac.faculty_number;
-      }
-    } else if (userRow.role === 'STUDENT') {
-      const { data: std } = await supabase.from('students').select('id, student_number').eq('user_id', userRow.id).maybeSingle();
-      if (std) {
-        studentId = std.id;
-        identNum = std.student_number;
-      }
-    }
-
-    const authUser: UserDto = {
-      id: userRow.id,
-      organizationId: userRow.organization_id || '',
-      email: userRow.email,
-      firstName: userRow.first_name,
-      lastName: userRow.last_name,
-      fullName: `${userRow.first_name} ${userRow.last_name}`.trim(),
-      role: userRow.role as RoleType,
-      facultyId,
-      studentId,
-      identificationNumber: identNum,
-      isActive: userRow.is_active,
-    };
-
-    const tokenVal = 'sb-session-' + Date.now();
-    await storage.setItem('smart_attendance_access_token', tokenVal);
-    await storage.setItem('smart_attendance_user', JSON.stringify(authUser));
-
-    setToken(tokenVal);
-    setUser(authUser);
-    navigateByRole(authUser.role);
+    await storage.setItem('smart_attendance_user', JSON.stringify(backendUser));
+    setToken(authData.accessToken);
+    setUser(backendUser);
+    navigateByRole(backendUser.role);
   };
 
   const register = async (payload: {
@@ -179,97 +114,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     organizationName?: string;
   }) => {
     const cleanEmail = payload.email.toLowerCase().trim();
-
-    // 1. Determine or create organization
-    let orgId = '11111111-1111-1111-1111-111111111111';
-    if (payload.organizationName && payload.organizationName.trim()) {
-      const orgCode = payload.organizationName.toUpperCase().replace(/[^A-Z0-9]/g, '_').substring(0, 15) + '_' + Date.now().toString().slice(-4);
-      const { data: newOrg } = await supabase
-        .from('organizations')
-        .insert([{ name: payload.organizationName.trim(), code: orgCode, email: cleanEmail }])
-        .select('id')
-        .single();
-      if (newOrg) {
-        orgId = newOrg.id;
-      }
-    } else {
-      const { data: orgs } = await supabase.from('organizations').select('id').limit(1);
-      if (orgs && orgs.length > 0) {
-        orgId = orgs[0].id;
-      }
+    if (!payload.password || !payload.password.trim()) {
+      throw new Error('Password is required for registration.');
     }
 
-    // 2. Check if user already exists in database
-    const { data: existingUser } = await supabase
-      .from('users')
-      .select('*')
-      .eq('email', cleanEmail)
-      .maybeSingle();
+    const res = await apiClient.post('/auth/register', {
+      email: cleanEmail,
+      password: payload.password,
+      firstName: payload.firstName.trim(),
+      lastName: payload.lastName.trim(),
+      organizationName: payload.organizationName?.trim(),
+    });
 
-    let targetUser = existingUser;
-
-    if (existingUser) {
-      // Update existing user with entered password and name
-      const { data: updatedUser, error: updateErr } = await supabase
-        .from('users')
-        .update({
-          organization_id: orgId,
-          password_hash: payload.password || 'Bunny@123',
-          first_name: payload.firstName,
-          last_name: payload.lastName,
-          role: 'ORGANIZATION_ADMIN',
-          is_active: true,
-        })
-        .eq('id', existingUser.id)
-        .select()
-        .single();
-
-      if (updateErr) {
-        console.warn('User update error in Supabase:', updateErr);
-      }
-      targetUser = updatedUser || existingUser;
-    } else {
-      // Insert new admin user into Supabase
-      const { data: newUser, error: userErr } = await supabase
-        .from('users')
-        .insert([
-          {
-            organization_id: orgId,
-            email: cleanEmail,
-            password_hash: payload.password || 'Bunny@123',
-            first_name: payload.firstName,
-            last_name: payload.lastName,
-            role: 'ORGANIZATION_ADMIN',
-            is_active: true,
-          },
-        ])
-        .select()
-        .single();
-
-      if (userErr || !newUser) {
-        throw new Error(userErr?.message || 'Failed to save admin user in database');
-      }
-      targetUser = newUser;
+    const authData = res.data?.data;
+    if (!authData?.accessToken || !authData?.user) {
+      throw new Error(res.data?.message || 'Registration failed');
     }
 
-    const authUser: UserDto = {
-      id: targetUser.id,
-      organizationId: orgId,
-      email: targetUser.email,
-      firstName: targetUser.first_name,
-      lastName: targetUser.last_name,
-      fullName: `${targetUser.first_name} ${targetUser.last_name}`.trim(),
-      role: targetUser.role as RoleType,
-      isActive: true,
-    };
-
-    const tokenVal = 'sb-session-' + Date.now();
-    await storage.setItem('smart_attendance_access_token', tokenVal);
-    await storage.setItem('smart_attendance_user', JSON.stringify(authUser));
-
-    setToken(tokenVal);
-    setUser(authUser);
-    navigateByRole(authUser.role);
+    await storage.setItem('smart_attendance_access_token', authData.accessToken);
+    if (authData.refreshToken) {
+      await storage.setItem('smart_attendance_refresh_token', authData.refreshToken);
+    }
+    await storage.setItem('smart_attendance_user', JSON.stringify(authData.user));
+    setToken(authData.accessToken);
+    setUser(authData.user);
+    navigateByRole(authData.user.role);
   };
 
   const logout = async () => {
@@ -282,6 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const refreshUser = async () => {
+    if (!token) return;
     try {
       const res = await apiClient.get('/auth/me');
       const updatedUser = res.data.data;
@@ -313,7 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    const atRoot = !segments[0] || segments[0] === 'index';
+    const atRoot = !segments[0] || (segments[0] as string) === 'index';
 
     if (!token && !inAuthGroup) {
       router.replace('/(auth)/login');

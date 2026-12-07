@@ -10,7 +10,6 @@ import com.example.smartattendance.repository.CourseRepository;
 import com.example.smartattendance.repository.DepartmentRepository;
 import com.example.smartattendance.security.UserPrincipal;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +36,6 @@ public class CourseService {
                 .stream().map(this::toDto).collect(Collectors.toList());
     }
 
-    @Transactional
     public CourseDto createCourse(CreateCourseRequest request, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         UUID orgId = principal.getOrganizationId();
@@ -57,7 +55,6 @@ public class CourseService {
         return toDto(saved);
     }
 
-    @Transactional
     public void deleteCourse(UUID courseId, String ipAddress) {
         UserPrincipal principal = authService.getCurrentPrincipal();
         Course course = courseRepository.findByIdAndOrganizationId(courseId, principal.getOrganizationId())

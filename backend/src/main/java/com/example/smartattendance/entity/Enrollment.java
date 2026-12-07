@@ -1,40 +1,47 @@
 package com.example.smartattendance.entity;
 
 import jakarta.persistence.*;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "enrollments", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"student_id", "subject_id"})
-})
+@Table(
+        name = "enrollments",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "enroll_stu_sub_idx", columnNames = {"student_id", "subject_id"})
+        },
+        indexes = {
+                @Index(name = "idx_enroll_org", columnList = "organization_id")
+        }
+)
 public class Enrollment {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private UUID id = UUID.randomUUID();
 
-    @Column(name = "organization_id", nullable = false)
+    @Column(name = "organization_id")
     private UUID organizationId;
 
-    @Column(name = "student_id", nullable = false)
+    @Column(name = "student_id")
     private UUID studentId;
 
-    @Column(name = "subject_id", nullable = false)
+    @Column(name = "subject_id")
     private UUID subjectId;
 
     @Column(name = "faculty_id")
     private UUID facultyId;
 
-    @Column(name = "academic_term", length = 50)
+    @Column(name = "academic_term")
     private String academicTerm;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(name = "created_at")
     private Instant createdAt = Instant.now();
 
     public Enrollment() {}
 
     public Enrollment(UUID organizationId, UUID studentId, UUID subjectId, UUID facultyId, String academicTerm) {
+        this.id = UUID.randomUUID();
         this.organizationId = organizationId;
         this.studentId = studentId;
         this.subjectId = subjectId;

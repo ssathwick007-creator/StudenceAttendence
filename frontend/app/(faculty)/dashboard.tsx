@@ -1,9 +1,8 @@
 import React from 'react';
-import { View, Text, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../src/api/client';
-import { supabase } from '../../src/lib/supabase';
 import { useAuth } from '../../src/store/authContext';
 import { FacultyAnalyticsDto } from '../../src/types';
 import { Header } from '../../src/components/Header';
@@ -14,7 +13,6 @@ import {
   Users,
   CalendarCheck,
   CheckCircle2,
-  XCircle,
   TrendingUp,
   Play,
   FileSpreadsheet,
@@ -30,48 +28,17 @@ export default function FacultyDashboardScreen() {
   const { data, isLoading, refetch, isRefetching } = useQuery<FacultyAnalyticsDto>({
     queryKey: ['faculty_analytics', facultyId],
     queryFn: async () => {
-      try {
-        const [studentsRes, sessionsRes, recordsRes] = await Promise.all([
-          supabase.from('students').select('id'),
-          supabase.from('attendance_sessions').select('id, status'),
-          supabase.from('attendance_records').select('status'),
-        ]);
-
-        const assignedStudents = studentsRes.data ? studentsRes.data.length : 0;
-        const todayClasses = sessionsRes.data ? sessionsRes.data.length : 0;
-        const records = recordsRes.data || [];
-        const presentCount = records.filter((r: any) => r.status === 'PRESENT').length;
-        const absentCount = records.filter((r: any) => r.status === 'ABSENT').length;
-        const lateCount = records.filter((r: any) => r.status === 'LATE').length;
-        const total = presentCount + absentCount + lateCount;
-        const averageAttendance = total > 0 ? Math.round(((presentCount + lateCount) / total) * 100) : 0;
-
-        return {
-          assignedStudents,
-          todayClasses,
-          presentCount,
-          absentCount,
-          lateCount,
-          averageAttendance,
-          subjectBreakdowns: [],
-        };
-      } catch (e) {
-        return {
-          assignedStudents: 0,
-          todayClasses: 0,
-          presentCount: 0,
-          absentCount: 0,
-          lateCount: 0,
-          averageAttendance: 0,
-          subjectBreakdowns: [],
-        };
+      if (!facultyId) {
+        throw new Error('Faculty ID is missing');
       }
+      const res = await apiClient.get(`/analytics/faculty/${facultyId}`);
+      return res.data.data;
     },
     enabled: !!facultyId,
   });
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#090d16' }}>
+    <View style={{ flex: 1, backgroundColor: '#f0f9ff' }}>
       <Header
         title={`Welcome, ${user?.firstName || 'Professor'}`}
         subtitle="Faculty attendance management console"
@@ -79,21 +46,21 @@ export default function FacultyDashboardScreen() {
 
       <ScrollView
         contentContainerStyle={{ padding: 20 }}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#6366f1" />}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor="#0284c7" />}
       >
         {/* Metric Cards Row 1 */}
         <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
           <StatCard
             title="Assigned Students"
             value={isLoading ? '...' : (data?.assignedStudents ?? 0)}
-            icon={<Users size={20} color="#818cf8" />}
-            accentColor="#6366f1"
+            icon={<Users size={18} color="#0284c7" />}
+            accentColor="#0284c7"
           />
           <StatCard
             title="Today's Classes"
             value={isLoading ? '...' : (data?.todayClasses ?? 0)}
-            icon={<CalendarCheck size={20} color="#38bdf8" />}
-            accentColor="#38bdf8"
+            icon={<CalendarCheck size={18} color="#0ea5e9" />}
+            accentColor="#0ea5e9"
           />
         </View>
 
@@ -102,20 +69,20 @@ export default function FacultyDashboardScreen() {
           <StatCard
             title="Present Today"
             value={isLoading ? '...' : (data?.presentCount ?? 0)}
-            icon={<CheckCircle2 size={20} color="#10b981" />}
-            accentColor="#10b981"
+            icon={<CheckCircle2 size={18} color="#059669" />}
+            accentColor="#059669"
           />
           <StatCard
             title="Average Attendance"
             value={isLoading ? '...' : `${data?.averageAttendance ?? 0}%`}
-            icon={<TrendingUp size={20} color="#a855f7" />}
-            accentColor="#a855f7"
+            icon={<TrendingUp size={18} color="#38bdf8" />}
+            accentColor="#38bdf8"
           />
         </View>
 
-        {/* Shortcuts as per Requirement 28 */}
+        {/* Shortcuts */}
         <Card>
-          <Text style={{ color: '#f8fafc', fontSize: 16, fontWeight: '800', marginBottom: 14 }}>
+          <Text style={{ color: '#0f172a', fontSize: 16, fontWeight: '800', marginBottom: 14 }}>
             Faculty Shortcuts
           </Text>
 
@@ -132,7 +99,7 @@ export default function FacultyDashboardScreen() {
               <Button
                 title="Face Registration"
                 onPress={() => router.push('/(faculty)/face-registration')}
-                icon={<Camera size={14} color="#818cf8" />}
+                icon={<Camera size={14} color="#0284c7" />}
                 variant="outline"
                 size="md"
                 style={{ flex: 1 }}
@@ -141,7 +108,7 @@ export default function FacultyDashboardScreen() {
               <Button
                 title="View Students"
                 onPress={() => router.push('/(faculty)/students')}
-                icon={<Users size={14} color="#f8fafc" />}
+                icon={<Users size={14} color="#0369a1" />}
                 variant="secondary"
                 size="md"
                 style={{ flex: 1 }}
@@ -152,7 +119,7 @@ export default function FacultyDashboardScreen() {
               <Button
                 title="Attendance Reports"
                 onPress={() => router.push('/(faculty)/reports')}
-                icon={<FileSpreadsheet size={14} color="#f8fafc" />}
+                icon={<FileSpreadsheet size={14} color="#0369a1" />}
                 variant="secondary"
                 size="md"
                 style={{ flex: 1 }}
@@ -161,7 +128,7 @@ export default function FacultyDashboardScreen() {
               <Button
                 title="My Profile"
                 onPress={() => router.push('/(faculty)/profile')}
-                icon={<User size={14} color="#f8fafc" />}
+                icon={<User size={14} color="#0369a1" />}
                 variant="secondary"
                 size="md"
                 style={{ flex: 1 }}
@@ -173,7 +140,7 @@ export default function FacultyDashboardScreen() {
         {/* Assigned Subject Breakdowns */}
         {data?.subjectBreakdowns && data.subjectBreakdowns.length > 0 && (
           <Card>
-            <Text style={{ color: '#f8fafc', fontSize: 16, fontWeight: '800', marginBottom: 12 }}>
+            <Text style={{ color: '#0f172a', fontSize: 16, fontWeight: '800', marginBottom: 12 }}>
               Teaching Modules
             </Text>
             {data.subjectBreakdowns.map((sb, idx) => (
@@ -185,14 +152,14 @@ export default function FacultyDashboardScreen() {
                   alignItems: 'center',
                   paddingVertical: 10,
                   borderBottomWidth: idx < data.subjectBreakdowns.length - 1 ? 1 : 0,
-                  borderBottomColor: '#334155',
+                  borderBottomColor: '#e0f2fe',
                 }}
               >
-                <Text style={{ color: '#f8fafc', fontSize: 14, fontWeight: '600' }}>
+                <Text style={{ color: '#0f172a', fontSize: 14, fontWeight: '600' }}>
                   {sb.subjectName}
                 </Text>
-                <View style={{ backgroundColor: 'rgba(99, 102, 241, 0.2)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>
-                  <Text style={{ color: '#818cf8', fontSize: 12, fontWeight: '700' }}>
+                <View style={{ backgroundColor: '#e0f2fe', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, borderWidth: 1, borderColor: '#bae6fd' }}>
+                  <Text style={{ color: '#0284c7', fontSize: 12, fontWeight: '700' }}>
                     {sb.enrolledCount} Students Enrolled
                   </Text>
                 </View>
